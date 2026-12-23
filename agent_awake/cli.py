@@ -120,6 +120,10 @@ def status_report() -> dict:
                 "live": leases.lease_is_live(lease, now, state.boot, table),
                 "background_tasks": len(lease.tasks),
                 "turn_ended": lease.stopped,
+                "working_seconds": max(0, int(now - lease.began)) if lease.began > 0 else 0,
+                "waiting": lease.waiting,
+                "waiting_seconds": max(0, int(now - lease.waiting_since)) if lease.waiting else 0,
+                "doing": lease.doing,
             }
             for lease in found
             if not lease.until
@@ -244,6 +248,7 @@ def print_status(as_json: bool) -> int:
         extra = f", {lease['background_tasks']} background task(s)" if lease["background_tasks"] else ""
         extra += ", turn ended" if lease["turn_ended"] else ""
         state = "working" if lease["live"] else "stale"
+        state = f"WAITS FOR YOUR {lease['waiting'].upper()}," if lease["live"] and lease["waiting"] else state
         print(f"agent:       {name} pid={lease['pid']} {state}, active {lease['idle_seconds']} s ago{extra}")
     return 0
 

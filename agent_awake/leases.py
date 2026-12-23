@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import clock, paths, procs
+from . import activity, clock, paths, procs
 from .log import log
 
 LEASE_TTL_SECONDS = 3600  # a lease without activity for this long is stale
@@ -57,6 +57,11 @@ class Lease:
     folder: str = ""  # name of the folder the agent works in, to tell agents apart in the status
     until: float = 0.0  # only for the timer: monotonic end
     length: float = 0.0  # only for the timer: how long it was set for
+    began: float = -1e18  # monotonic start of this turn
+    waiting: str = ""  # "approval" or "answer" while the agent waits for the user (see activity.py)
+    waiting_since: float = 0.0  # monotonic
+    waiting_for: tuple = ("", "")  # which helper asked, and a fingerprint of the tool call
+    doing: str = ""  # the kind of work: "command", "edit", "read", "search", "think" or unknown
 
     def body(self) -> dict:
         return {
@@ -76,6 +81,11 @@ class Lease:
             "folder": self.folder,
             "until": self.until,
             "length": self.length,
+            "began": self.began,
+            "waiting": self.waiting,
+            "waiting_since": self.waiting_since,
+            "waiting_for": list(self.waiting_for),
+            "doing": self.doing,
         }
 
 
@@ -86,6 +96,10 @@ def _background(value) -> tuple:
             if isinstance(item, list) and len(item) == 2 and procs.valid_pid(item[0]) and isinstance(item[1], str):
                 items.append((procs.valid_pid(item[0]), item[1]))
     return tuple(items)
+
+
+def _pair(value) -> tuple:
+    return tuple(str(x) for x in value) if isinstance(value, list) and len(value) == 2 else ("", "")
 
 
 def lease_path(agent: str, session: str) -> Path:
@@ -118,6 +132,11 @@ def read_lease(path: Path) -> Lease | None:
         raw["folder"][:FOLDER_CHARS] if isinstance(raw.get("folder"), str) else "",
         num(raw.get("until"), 0.0),
         num(raw.get("length"), 0.0),
+        num(raw.get("began"), num(raw.get("touched"), -1e18)),
+        raw["waiting"] if raw.get("waiting") in ("approval", "answer") else "",
+        num(raw.get("waiting_since"), 0.0),
+        _pair(raw.get("waiting_for")),
+        raw["doing"][:20] if isinstance(raw.get("doing"), str) else "",
     )
 
 
@@ -287,6 +306,7 @@ def touch_lease(
         -1e18 if found else now + REDISCOVER_EVERY_SECONDS,
         now if found else -1e18,
         folder=(existing.folder if existing is not None else "") or folder,
+        began=existing.began if existing is not None and existing.boot == boot else touched,
     )
     pid_changed = existing is None or existing.pid != lease.pid
     if existing is not None:
@@ -295,6 +315,18 @@ def touch_lease(
     if pid_changed:
         log(f"{'new' if existing is None else 'refreshed'} lease {path.name} pid={lease.pid}")
     return True
+
+
+def note_activity(agent: str, session: str, event: str, payload: dict, started: float) -> None:
+    path = lease_path(agent, session)
+    lease = read_lease(path)
+    if lease is None:
+        return
+    before = lease.body()
+    # Replacing the file wakes whoever watches the directory: the app shows a waiting agent at once.
+    news = activity.note(lease, event, payload, started)
+    if lease.body() != before:
+        write_lease(lease, in_place=not news)
 
 
 def is_background_bash(payload: dict) -> bool:
@@ -362,7 +394,7 @@ def end_turn(agent: str, session: str, started: float) -> bool:
     tasks = tuple(sorted(set(alive) | set(marked)))
     if not tasks:
         return False
-    lease.tasks, lease.stopped = tasks, True
+    lease.tasks, lease.stopped, lease.waiting, lease.doing = tasks, True, "", ""
     if set(marked) - set(alive) or lease.tasks_until < now:
         lease.tasks_until = now + BACKGROUND_MAX_SECONDS
     write_lease(lease, in_place=False)
