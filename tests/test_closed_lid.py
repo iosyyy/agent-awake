@@ -65,6 +65,55 @@ class TestSwitch(Base):
         self.work()
         self.assertEqual([on for on, _ in self.calls], [True, True])
 
+    def test_the_watchdog_sets_it_again_within_seconds(self):
+        """macOS writes the same switch: it clears it after the lid was opened or a display was unplugged."""
+        self.work()
+        waits = []
+
+        def control(changes, count, timeout):
+            waits.append(timeout)
+            return ["a lease changed"] if len(waits) == 4 else []
+
+        kq = mock.Mock(control=control)
+        watchdog.wait_and_keep_lid(kq, 60)
+        self.assertEqual(waits, [watchdog.LID_SECONDS] * 4)
+        self.assertEqual([on for on, _ in self.calls], [True] * 4)
+
+    def test_the_watchdog_waits_in_one_go_when_the_switch_is_not_wanted(self):
+        self.work()
+        self.stop()
+        self.calls.clear()
+        kq = mock.Mock(control=mock.Mock(return_value=[]))
+        watchdog.wait_and_keep_lid(kq, 60)
+        kq.control.assert_called_once()
+        self.assertGreater(kq.control.call_args.args[2], 59)
+        self.assertEqual(self.calls, [])
+
+    def test_setting_it_again_never_outlives_the_reason(self):
+        self.work()
+        with engine.locked():
+            engine.keep_lid_switch()  # somebody else is deciding right now: leave it to them
+        self.assertEqual(len(self.calls), 1)
+        self.stop()
+        engine.keep_lid_switch()
+        self.assertEqual(self.calls[-1][0], False)
+        self.assertFalse(closed_lid.is_on())
+
+    def test_setting_it_again_stops_with_the_session(self):
+        self.work()
+        self.now += engine.SESSION_SECONDS + 10
+        engine.keep_lid_switch()
+        self.assertEqual(len(self.calls), 1)
+
+    def test_docked_it_is_left_alone_and_set_once_undocked(self):
+        self.display = True
+        self.work()
+        engine.keep_lid_switch()
+        self.assertEqual(self.calls, [])
+        self.display = False
+        engine.keep_lid_switch()
+        self.assertEqual(self.calls, [(True, True)])
+
     def test_without_a_marker_it_is_not_turned_on(self):
         with mock.patch.object(closed_lid.os, "replace", side_effect=OSError("disk full")):
             self.assertIn("disk full", closed_lid.turn_on("boot-1"))

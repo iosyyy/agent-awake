@@ -43,6 +43,7 @@ from agent_awake import (  # noqa: E402
 IDLE_SLEEP = 10 * 60  # "turn off after 10 minutes" in the system settings, for display and Mac alike
 HOOK_EVERY = 30  # a working agent uses a tool this often
 MINUTE, HOUR = 60, 3600
+LID_OPEN_SECONDS = 15  # how long macOS itself keeps the switch on after the lid was opened
 
 
 class Mac:
@@ -52,6 +53,7 @@ class Mac:
     - nobody at the keyboard for IDLE_SLEEP: display off and Mac asleep, unless a program of ours says no
     - Sleep in the Apple menu, and a battery at 2%: sleeps whatever anybody says
     - docking and undocking: macOS sets and clears the closed-lid switch itself
+    - lid opened: macOS sets the switch, and clears it a few seconds later, whoever else wanted it
     - switch cleared by a program while the lid is shut: sleeps at once, docked or not
     - asleep, no program runs, but time passes"""
 
@@ -62,6 +64,7 @@ class Mac:
         self.battery = self.battery_when_asleep = 100.0
         self.drain, self.heat = 0.0, 0  # drain: percent per minute without the charger
         self.kernel_refuses = False
+        self.clears_switch_at = math.inf
         self.touched = self.now  # when somebody last used the keyboard
         self.programs: dict[int, tuple[procs.Proc, float, list[str]]] = {}  # pid -> process, end, command
         self.next_pid = 100
@@ -214,6 +217,7 @@ class Mac:
         self.shut = False
         self.note("lid opened")
         self.wake()
+        self.switch, self.clears_switch_at = True, self.now + LID_OPEN_SECONDS
 
     def wake(self) -> None:
         self.touched = self.now
@@ -262,7 +266,12 @@ class Mac:
             self.slept += 1
             self.slept_since_start += 1
             return
+        if self.now >= self.clears_switch_at:
+            self.clears_switch_at = math.inf
+            self.switch = self.docked()
         self._agents_work()
+        if self.watchdog_runs and self.now % watchdog.LID_SECONDS < 1:
+            engine.keep_lid_switch()
         if self.watchdog_runs and self.now >= self.next_pass:
             watchdog.one_pass()
             self.next_pass = self.now + max(1.0, watchdog.next_sweep(leases.read_leases(), self.now))
@@ -539,12 +548,38 @@ def watchdog_dies(mac):
 
 
 def macos_clears_the_switch(mac):
-    """macOS clears the switch while the lid is open: it is set again within a minute"""
+    """macOS clears the switch while the lid is open: it is set again within seconds"""
     mac.command("config", "closed_lid", "true")
     mac.agent_starts("a")
     mac.run(5 * MINUTE)
     mac.switch = False
-    mac.run(MINUTE)
+    mac.run(3)
+    mac.shut_lid()
+    mac.run(HOUR)
+    awake(mac, "with the lid shut")
+
+
+def shut_again(mac):
+    """Lid opened, and shut again half a minute later: awake"""
+    mac.command("config", "closed_lid", "true")
+    mac.agent_starts("a")
+    mac.shut_lid()
+    mac.run(HOUR)
+    mac.open_lid()
+    mac.run(LID_OPEN_SECONDS + 5)
+    mac.shut_lid()
+    mac.run(HOUR)
+    awake(mac, "with the lid shut")
+
+
+def undocked_then_shut(mac):
+    """Undocked with the lid open, and shut a few seconds later: awake"""
+    mac.command("config", "closed_lid", "true")
+    mac.connect(display=True)
+    mac.agent_starts("a")
+    mac.run(HOUR)
+    mac.connect(display=False)
+    mac.run(5)
     mac.shut_lid()
     mac.run(HOUR)
     awake(mac, "with the lid shut")
@@ -593,7 +628,7 @@ def undocked_while_shut(mac):
     expect("macOS clears its switch, faster than anybody can set it again", mac.asleep)
     mac.open_lid()
     mac.slept = 0
-    mac.run(MINUTE + 5)
+    mac.run(LID_OPEN_SECONDS + 5)
     mac.shut_lid()
     mac.run(HOUR)
     awake(mac, "after the lid was opened once")
@@ -678,6 +713,8 @@ LID = (
     lid_shut_timer,
     watchdog_dies,
     macos_clears_the_switch,
+    shut_again,
+    undocked_then_shut,
     docked,
     docked_later,
     undocked_while_shut,
