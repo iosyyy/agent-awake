@@ -368,6 +368,23 @@ public struct SettingsView: View {
             }
         }
         .disabled(!canChange)
+        box {
+            row(tr("Play a sound when the lid closes"), tr("It tells you that the Mac stays awake. No sound: it goes to sleep.")) {
+                Choice(
+                    title: tr("Play a sound when the lid closes"), value: model.preferences.lidSound,
+                    options: Preferences.lidSounds.map { ($0, $0) } + [("", tr("No sound"))], set: model.setLidSound)
+            }
+            .disabled(!settings.closedLid)
+            row(
+                tr("When every agent is done, run a shortcut"), tr("One of your own from the Shortcuts app, two minutes later."),
+                first: false
+            ) {
+                Choice(
+                    title: tr("When every agent is done, run a shortcut"), value: model.preferences.afterwards,
+                    options: automations) { model.preferences.afterwards = $0 }
+            }
+        }
+        .padding(.top, 10)
         section(tr("Battery and heat"))
         box {
             row(tr("Let the Mac sleep when the battery is at"), tr("It goes on when you connect the charger.")) {
@@ -381,6 +398,12 @@ public struct SettingsView: View {
         }
         .disabled(!canChange)
         foot(tr("When macOS reports critical heat, the Mac may always sleep. This cannot be turned off."))
+    }
+
+    private var automations: [(String, String)] {
+        let chosen = model.preferences.afterwards
+        let names = model.automations + (chosen.isEmpty || model.automations.contains(chosen) ? [] : [chosen])
+        return [("", tr("None"))] + names.map { ($0, $0.count > 28 ? $0.prefix(27) + "…" : $0) }
     }
 
     /// The tool is there and understands this app.
@@ -398,13 +421,21 @@ public struct SettingsView: View {
                     title: tr("Next to the icon"), value: preferences.iconText,
                     options: Preferences.IconText.allCases.map { ($0, $0.title) }) { preferences.iconText = $0 }
             }
+            row(tr("Panel colours"), first: false) {
+                Choice(
+                    title: tr("Panel colours"), value: preferences.look,
+                    options: Preferences.Look.allCases.map { ($0, $0.title) }) { preferences.look = $0 }
+            }
             row(tr("Open at login"), first: false) {
                 Switch(tr("Open at login"), model.opensAtLogin) { model.setOpensAtLogin($0) }
             }
         }
         section(tr("Notifications"))
         box {
-            news(tr("All agents are done"), tr("So you can come back or close the lid."), \.tellWhenDone, first: true)
+            news(tr("An agent is waiting for you"), tr("It needs an approval or an answer. Claude Code only, so far."), \.tellWaiting, first: true)
+            news(tr("All agents are done"), tr("So you can come back or close the lid."), \.tellWhenDone)
+            news(tr("An agent has no connection"), tr("Asks its service once a minute while it works, without your account."), \.tellOffline)
+            news(tr("What happened while you were away"), tr("When you come back after 10 minutes or more."), \.tellSummary)
             news(tr("Battery or heat let the Mac sleep"), tr("An agent was still working."), \.tellPower)
             news(tr("An agent stopped reporting"), tr("Its hooks were removed, or it waits for your OK."), \.tellSilent)
         }

@@ -10,6 +10,12 @@ public struct Report: Decodable, Equatable, Sendable {
         public var idleSeconds: Int
         public var live: Bool
         public var backgroundTasks: Int
+        public var turnEnded = false
+        public var pid: Int?
+        public var workingSeconds = 0
+        public var waiting = ""  // "approval" or "answer" while it waits for the user
+        public var waitingSeconds = 0
+        public var doing = ""  // the kind of work, such as "command"; empty when not known
     }
 
     /// One agent the tool knows, for the setup window and the settings.

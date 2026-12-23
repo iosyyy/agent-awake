@@ -5,6 +5,7 @@ import io
 import json
 
 from agent_awake import cli, core, leases
+from agent_awake.procs import Proc
 
 from .support import Base
 
@@ -38,8 +39,38 @@ class TestWaiting(Base):
 
     def test_after_a_refusal_the_next_step_ends_the_wait(self):
         self.bash("PermissionRequest")
+        self.now += 5
         self.claude("PreToolUse", tool_name="Read", tool_input={"file_path": "a"})
         self.assertEqual(self.waiting(), "")
+
+    def test_calls_of_the_same_step_do_not_end_the_wait(self):
+        self.bash("PermissionRequest", "rm x")
+        self.claude("PreToolUse", tool_name="Read", tool_input={"file_path": "b"})  # a second later
+        self.assertEqual(self.waiting(), "approval")
+
+    def test_a_failed_command_ends_the_wait(self):
+        self.bash("PermissionRequest")
+        self.bash("PostToolUseFailure")
+        self.assertEqual(self.waiting(), "")
+
+    def test_an_approved_command_that_still_runs_is_not_waiting(self):
+        def shell(pid):
+            self.table[pid] = Proc(500, "/bin/zsh", f"t{pid}")
+            self.cmds[pid] = "/bin/zsh -c source /x/.claude/shell-snapshots/snapshot-zsh-1-a.sh && eval 'make'"
+
+        shell(610)  # another one in the background, from before
+        self.bash("PreToolUse")
+        self.bash("PermissionRequest")
+        self.assertEqual(cli.status_report()["leases"][0]["waiting"], "approval")
+        shell(620)
+        told = cli.status_report()["leases"][0]
+        self.assertEqual((told["waiting"], told["doing"]), ("", "command"))
+
+    def test_an_agent_found_again_still_waits(self):
+        self.hook("claude", "PermissionRequest", "s2", 9001, tool_name="Bash", tool_input={"command": "a"})
+        self.now += 100  # time to look for its process again
+        self.hook("claude", "PostToolUse", "s2", 9001, tool_name="Read", tool_input={}, agent_id="helper")
+        self.assertEqual(self.lease("claude", "s2")["waiting"], "approval")
 
     def test_a_new_prompt_ends_the_wait(self):
         self.bash("PermissionRequest")

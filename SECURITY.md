@@ -4,9 +4,12 @@ agent-awake runs as you, on your Mac, every time your coding agent uses a tool. 
 
 - **No root.** It installs no privileged helper and no `sudoers` rule, and changes no `pmset` setting.
 - **Almost no network.** It opens no port and sends no telemetry. The command line tool makes no request. The app asks
-  GitHub for the newest version number when you press *Check Now*, or once a day if you turn that on.
+  GitHub for the newest version number when you press *Check Now*, or once a day if you turn that on. If you turn on *An
+  agent has no connection*, it also asks the service of a working agent once a minute whether it answers: a bare `HEAD`
+  request without account or cookies.
 - **It keeps little.** Lease files hold the session id, the agent's process id and program path, the ids of background
-  processes, the name of the folder it works in, and times. The log names sessions and processes too. A record of the
+  processes, the name of the folder it works in, the kind of work in one word, whether it waits for you, and times. For the
+  call it waits for there is a short fingerprint (part of a SHA-256) until you have answered. The log names sessions and processes too. A record of the
   last eight days holds which agent worked when, and when the Mac slept. Prompts, commands and results are not stored.
 - **It changes files that are not its own**: the hook settings of the agents you choose, listed in
   [docs/agents.md](docs/agents.md). It backs each up first.

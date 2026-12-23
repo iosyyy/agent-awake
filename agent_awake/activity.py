@@ -7,9 +7,11 @@ from __future__ import annotations
 import hashlib
 import json
 
+from . import procs
 from .agents import AGENTS
 
 APPROVAL, ANSWER = "approval", "answer"
+SIBLINGS_SECONDS = 3  # tool calls of one step may start together; a later one is a new step, so the wait is over
 _ASKING_TOOLS = {"AskUserQuestion", "ExitPlanMode", "request_user_input"}
 _KINDS = {
     "command": ("Bash", "BashOutput", "shell", "local_shell", "exec_command", "write_stdin"),
@@ -37,12 +39,15 @@ def note(lease, event: str, payload: dict, started: float) -> bool:
     if event == "PermissionRequest" or (event == "PreToolUse" and tool in _ASKING_TOOLS):
         if not lease.waiting:
             lease.waiting_since = started
+            if tool == "Bash" and lease.pid is not None:
+                table = procs.process_table()
+                lease.waiting_shells = tuple(p for p, _ in procs.marked_task_shells(lease.agent, lease.pid, table))
         lease.waiting, lease.waiting_for = ANSWER if tool in _ASKING_TOOLS else APPROVAL, (who, what)
     elif lease.waiting and started >= lease.waiting_since:  # hooks can overtake each other
         same_agent, same_call = who == lease.waiting_for[0], what == lease.waiting_for[1]
         if (
             event == "UserPromptSubmit"
-            or (event == "PreToolUse" and same_agent)
+            or (event == "PreToolUse" and same_agent and started - lease.waiting_since > SIBLINGS_SECONDS)
             or (event in ("PostToolUse", "PostToolUseFailure") and same_agent and same_call)
         ):
             lease.waiting, lease.waiting_since, lease.waiting_for = "", 0.0, ("", "")
@@ -52,3 +57,12 @@ def note(lease, event: str, payload: dict, started: float) -> bool:
         elif event in ("UserPromptSubmit", "PostToolUse", "PostToolUseFailure"):
             lease.doing = "think"
     return lease.waiting != before
+
+
+def was_answered(lease, table: dict) -> bool:
+    """No hook tells that the user said yes, only that the tool is done, and a command can run for long.
+    A shell that was not there when the agent asked is that command."""
+    if lease.waiting != APPROVAL or lease.doing != "command" or lease.pid is None:
+        return False
+    shells = {pid for pid, _ in procs.marked_task_shells(lease.agent, lease.pid, table)}
+    return bool(shells - set(lease.waiting_shells))

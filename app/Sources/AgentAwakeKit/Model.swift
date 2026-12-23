@@ -13,6 +13,8 @@ public final class Model: ObservableObject {
     @Published public private(set) var history = History()
     @Published public private(set) var toolIsOutdated = false
     @Published public private(set) var busyAgents: Set<String> = []
+    @Published public private(set) var panelOpen = false
+    @Published public private(set) var automations: [String] = []
     @Published public private(set) var checkingForUpdate = false
     @Published private var updateAnswer: Updates.Answer?
     @Published public var page = Page.overview
@@ -27,6 +29,7 @@ public final class Model: ObservableObject {
     public var openSetup: () -> Void = {}
     public var openPanel: () -> Void = {}
     public var openSettings: () -> Void = {}
+    public var closePanel: () -> Void = {}
     private let shortcuts = Shortcuts()
     private var subscriptions: Set<AnyCancellable> = []
     private var answered: Report?  // what the tool said last; `report` is that with the pending changes on top
@@ -39,7 +42,15 @@ public final class Model: ObservableObject {
     private var refreshing = false
     private var refreshAgain = false
     private var failed = false
-    private var panelOpen = false
+    private var noticed = PanelState.Noticed()
+    private var finished = Finished()
+    private var away = Away()
+    private var quiet = Quiet()
+    private var waiting = Waiting()
+    private var leftWith: Surroundings.Moment?
+    private var holding: NSObjectProtocol?
+    private lazy var connection = Connection()
+    private var lid: LidWatch?
     private var settingsOpen = false
     private var lastRefresh: ContinuousClock.Instant?  // not Date: the wall clock can be set back
     private var lastCommand: Task<Void, Never>?
@@ -86,6 +97,7 @@ public final class Model: ObservableObject {
         }
         .store(in: &subscriptions)
         refresh()
+        lid = LidWatch { [weak self] sleeps in self?.lidClosed(sleeps: sleeps) }
         let ticker = Foundation.Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -96,9 +108,10 @@ public final class Model: ObservableObject {
 
     /// Every 5 seconds: count down locally, and ask the tool again now and then (often while the panel is open).
     private func tick() {
+        notice()
         showReport()
         if leases == nil { watchLeases() }
-        let due: Duration = .seconds(panelOpen || settingsOpen ? 4 : 30)
+        let due: Duration = .seconds(panelOpen || settingsOpen || someoneWaits ? 4 : 30)
         if lastRefresh.map({ $0.duration(to: .now) >= due }) ?? true { refresh() }
         let day: TimeInterval = 24 * 3600
         if preferences.checksDaily, preferences.checkedAt.map({ abs($0.timeIntervalSinceNow) >= day }) ?? true {
@@ -106,10 +119,13 @@ public final class Model: ObservableObject {
         }
     }
 
+    /// An answer shows in the report before any file changes, so look often enough to notice.
+    private var someoneWaits: Bool { lastReport?.working.contains { !$0.waiting.isEmpty } ?? false }
+
     /// `state` can also say that the tool did not answer; that is not to be painted over.
     private func showReport() {
         guard let report, !failed else { return }
-        show(PanelState(report, iconText: preferences.iconText))
+        show(PanelState(report, noticed, iconText: preferences.iconText))
     }
 
     /// Agents that start or stop change this folder, so the icon follows at once.
@@ -194,6 +210,14 @@ public final class Model: ObservableObject {
         if answer.report == nil && pending.contains(where: { !$0.ended }) { return }  // it is being changed right now
         if let new = answer.report, answer.failure == nil {
             if let lastReport, busyAgents.isEmpty { tell(News.between(lastReport, new)) }
+            if new.settings.enabled {
+                let before = lastReport?.working ?? []
+                finished.update(before, new.working, now: Date())
+                if new.working.isEmpty, before.contains(where: Finished.wasGivenUp) { quiet.forget() }
+            } else {
+                finished = Finished()
+            }
+            noticed.finished = finished.agents
             lastReport = new
         }
         answered = answer.report
@@ -221,6 +245,9 @@ public final class Model: ObservableObject {
             case .done: wanted = preferences.tellWhenDone
             case .letSleep: wanted = preferences.tellPower
             case .silent: wanted = preferences.tellSilent
+            case .waiting: wanted = preferences.tellWaiting
+            case .offline: wanted = preferences.tellOffline
+            case .back: wanted = preferences.tellSummary
             }
             if wanted { Alerts.tell(item) }
         }
@@ -388,6 +415,97 @@ public final class Model: ObservableObject {
         }
     }
 
+    // -- what goes on over time
+
+    private func notice() {
+        let now = Date(), idle = Surroundings.idleTime
+        let left = away.update(idle: idle, now: now)
+        if let left {
+            userIsBack(left, now)
+            finished.userIsBack(now: now)
+        }
+        if away.lastSeen.map({ now.timeIntervalSince($0) < Away.recent }) ?? false { leftWith = Surroundings.Moment() }
+        finished.expire(now: now, away: away.isAway(now: now))
+        guard let lastReport, !failed, lastReport.settings.enabled else {
+            quiet.forget()
+            holdForAutomation()
+            noticed.offline = []
+            return
+        }
+        let working = lastReport.working
+        if let waiting = waiting.update(working.filter { !$0.waiting.isEmpty }, now: now) { tell([.waiting(waiting)]) }
+        if quiet.update(working: !working.isEmpty, now: now) { runAutomation() }
+        holdForAutomation()
+
+        let before = noticed.offline
+        noticed.offline = connection.offline(Set(working.map(\.agent)), asking: preferences.tellOffline, now: now)
+        if before.isEmpty, let agent = working.first(where: { noticed.offline.contains($0.agent) }) {
+            tell([.offline(agent: agent.title)])
+        }
+        noticed.finished = finished.agents
+    }
+
+    private func userIsBack(_ left: Date, _ now: Date) {
+        guard preferences.tellSummary, let leftWith else { return }
+        let done = finished.since(left), working = lastReport?.working.count ?? 0
+        guard done + working > 0 else { return }
+        let summary = Summary(
+            away: Int(now.timeIntervalSince(left)), done: done, working: working, slept: leftWith.sleptSince,
+            battery: leftWith.batteryUsed)
+        noticed.summary = summary
+        tell([.back(summary)])
+    }
+
+    public func dismissSummary() {
+        noticed.summary = nil
+        showReport()
+    }
+
+    private func lidClosed(sleeps: Bool) {
+        guard !sleeps, state.awake, state.lidCovered else { return }
+        playLidSound()
+    }
+
+    private var sound: NSSound?  // it stops when nobody holds it
+    private func playLidSound() {
+        guard !preferences.lidSound.isEmpty else { return }
+        sound = NSSound(named: preferences.lidSound)
+        sound?.play()
+    }
+
+    public func setLidSound(_ name: String) {
+        preferences.lidSound = name
+        playLidSound()
+    }
+
+    /// Without this the Mac could fall asleep in the two minutes between the last agent and the shortcut.
+    private func holdForAutomation() {
+        let needed = quiet.since != nil && !preferences.afterwards.isEmpty
+        if needed, holding == nil {
+            holding = ProcessInfo.processInfo.beginActivity(
+                options: .idleSystemSleepDisabled, reason: "agent-awake: about to run a shortcut")
+        } else if !needed, let holding {
+            ProcessInfo.processInfo.endActivity(holding)
+            self.holding = nil
+        }
+    }
+
+    private func runAutomation() {
+        let name = preferences.afterwards
+        guard !name.isEmpty else { return }
+        Task.detached { Automations.run(name) }
+    }
+
+    /// To the app in which the session runs.
+    public func goTo(_ session: PanelState.Session) {
+        closePanel()
+        guard let app = session.pid.flatMap(Surroundings.app(of:)), let place = app.bundleURL else {
+            return Self.alert(
+                tr("Cannot tell where %@ runs", session.title), tr("Look for “%@” in your terminals and editors.", session.name))
+        }
+        NSWorkspace.shared.openApplication(at: place, configuration: NSWorkspace.OpenConfiguration())
+    }
+
     // -- the window and the app itself
 
     public func show(_ page: Page) {
@@ -398,6 +516,7 @@ public final class Model: ObservableObject {
     public func settingsOpened(_ open: Bool) {
         settingsOpen = open
         if open {
+            if tool != nil { Task { automations = await Task.detached { Automations.names() }.value } }
             if tool != nil { opensAtLogin = SMAppService.mainApp.status == .enabled }
             refresh()
         }

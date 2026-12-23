@@ -50,6 +50,7 @@ CLAUDE_EVENTS = _same(
     "PreToolUse",
     "PermissionRequest",  # we stay silent, which leaves the decision to the user as if we were not there
     "PostToolUse",
+    "PostToolUseFailure",
     "PreCompact",
     "Stop",
     "StopFailure",

@@ -21,7 +21,7 @@ stays awake. When the last one stops, normal sleep is back. There is nothing to 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png">
-    <img alt="The menu bar panel: staying awake, three agents at work, and a timer until 19:10" src="docs/images/panel-light.png" width="320">
+    <img alt="The menu bar panel: one session waits for an approval, two more work" src="docs/images/panel-light.png" width="372">
   </picture>
 </p>
 
@@ -96,10 +96,17 @@ open dist        # drag "Agent Awake" into Applications
 
 The app contains the command line tool. The first time you open it, it asks which agents you use and installs the hooks.
 
-- **Click the icon** for the panel: who is at work, a timer, and a switch that turns agent-awake off. A right click opens
-  a short menu.
+- **Click the icon** for the panel: what every session is doing, a timer, and a switch that turns agent-awake off. A right
+  click opens a short menu.
+- **Sessions that wait for you come first**, and the icon gets a dot. So far only Claude Code tells when it needs an
+  approval or an answer. With more than a dozen sessions the panel puts them together by project.
 - **Settings…** (⌘, in the panel) has everything else: what kept the Mac awake today, single agents, battery and lid,
   notifications, keyboard shortcuts, opening at login, new versions, and removing agent-awake.
+- **It can speak up**, all of it off until you turn it on: when an agent waits for you, when all are done, when an agent
+  cannot reach its service, and with a short summary when you come back after ten minutes or more.
+- **When every agent is done** it can run one of your own shortcuts from the Shortcuts app.
+- **When you close the lid** and the Mac will stay awake (`closed_lid`), it plays a sound. You can choose another or none.
+- The panel is made of the system's glass on macOS 26 and later, and of the blur of its menus before that.
 - **Quitting the app changes nothing about agents**; they still keep the Mac awake, and a timer keeps running. The app
   asks whether you want to turn agent-awake off too.
 - The app speaks English and Simplified Chinese. It follows your Mac; the globe at the bottom of the settings changes it.
@@ -229,8 +236,11 @@ with Esc keeps its lease until the agent exits or 60 minutes pass.
 
 The hooks read the event name, the session id, the name of the working folder (not its path) and, for Bash calls,
 whether the command runs in the background.
-Prompts, commands and results are neither stored nor sent anywhere. The tool makes no network requests;
-the app makes one only to look for a new version, see [above](#menu-bar-app).
+To show what a session is doing, they also read the name of the tool and keep one word, such as `command` or `edit`. To tell
+which call you were asked about, they keep a short fingerprint of it until you have answered.
+Prompts, commands and results are neither stored nor sent anywhere. The tool makes no network requests. The app makes
+some in two cases only: to look for a new version, see [above](#menu-bar-app), and, if you turn on *An agent has no
+connection*, once a minute to the service of an agent while it works, without your account or anything about you.
 
 ## Safety
 

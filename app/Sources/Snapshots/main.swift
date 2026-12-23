@@ -5,16 +5,36 @@ import SwiftUI
 
 let now = Date(timeIntervalSince1970: 1_900_000_000)
 let timer = #"{"remaining":5040,"length":9000,"ends_at":1900005040}"#
-let agents = """
-    {"name":"a","agent":"claude","title":"Claude Code","folder":"web-shop","idle_seconds":3,"live":true,"background_tasks":0},
-    {"name":"b","agent":"claude","title":"Claude Code","folder":"customer-portal-migration-2026","idle_seconds":3,"live":true,"background_tasks":1},
-    {"name":"c","agent":"codex","title":"Codex","folder":"docs-site","idle_seconds":130,"live":true,"background_tasks":0}
-    """
-let working = """
-    {"name":"a","agent":"claude","title":"Claude Code","folder":"web-shop","idle_seconds":3,"live":true,"background_tasks":0},
-    {"name":"b","agent":"claude","title":"Claude Code","folder":"web-shop","idle_seconds":3,"live":true,"background_tasks":0},
-    {"name":"c","agent":"codex","title":"Codex","folder":"api-server","idle_seconds":3,"live":true,"background_tasks":0}
-    """
+func lease(
+    _ id: String, _ agent: String, _ folder: String, _ minutes: Int, doing: String = "", waiting: String = "", asked: Int = 0,
+    tasks: Int = 0
+) -> String {
+    let title = ["claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI"][agent]!
+    return """
+        {"name":"\(id)","agent":"\(agent)","title":"\(title)","folder":"\(folder)","idle_seconds":3,"live":true,"pid":1,
+         "background_tasks":\(tasks),"turn_ended":\(tasks > 0),"working_seconds":\(minutes * 60),"waiting":"\(waiting)",
+         "waiting_seconds":\(asked * 60),"doing":"\(doing)"}
+        """
+}
+let first = lease("a", "claude", "web-shop", 48, doing: "command")
+let second = lease("b", "codex", "docs-site", 12, doing: "edit")
+let third = lease("c", "claude", "customer-portal-migration-2026", 65, tasks: 1)
+let asking = lease("a", "claude", "web-shop", 48, doing: "command", waiting: "approval", asked: 3)
+let agents = [first, second, third].joined(separator: ",")
+let working = [first, lease("d", "claude", "web-shop", 5, doing: "think"), lease("c", "codex", "api-server", 9, doing: "read")]
+    .joined(separator: ",")
+/// Dozens of sessions, a few of which wait.
+func crowd(_ count: Int) -> String {
+    let folders = ["web-shop", "docs-site", "api-server", "customer-portal-migration-2026", "mobile-app", "infra", "data-jobs"]
+    let work = ["command", "edit", "search", "think"], kinds = ["codex", "claude", "claude", "gemini"]
+    return (0..<count).map { index in
+        let waits = count > 12 ? [2, 9, 17, 23, 30].contains(index) : [1, 6].contains(index)
+        return lease(
+            "s\(index)", waits ? "claude" : kinds[index % 4], folders[(index * index + index / 3) % 7], index * 7 % 55 + 2,
+            doing: work[index % 4], waiting: waits ? (index % 2 == 0 ? "answer" : "approval") : "", asked: index % 9 + 1)
+    }
+    .joined(separator: ",")
+}
 
 let claude = #"{"id":"claude","title":"Claude Code","found":true,"installed":true,"other_copy":false,"waiting":false,"unreadable":false,"file":"","step":"","step_command":""}"#
 let codex = claude.replacingOccurrences(of: "claude", with: "codex").replacingOccurrences(of: "Claude Code", with: "Codex")
@@ -51,9 +71,9 @@ let language = MainActor.assumeIsolated {
     return language
 }
 
-@MainActor func draw(_ name: String, _ state: PanelState, dark: Bool, choosing: Date? = nil, into folder: URL) throws {
+@MainActor func draw(_ name: String, _ state: PanelState, dark: Bool, choosing: Date? = nil, filter: PanelState.Mood? = nil, into folder: URL) throws {
     let model = Model(fixed: state, choosingTime: choosing, preferences: preferences, language: language)
-    try draw(name, PanelView(model: model).modifier(PanelBackground()), dark: dark, into: folder)
+    try draw(name, PanelView(model: model, filter: filter).modifier(PanelGlass(.plain)), dark: dark, into: folder)
 }
 
 /// The pages of the settings window, with the same made-up day as in the design.
@@ -81,7 +101,7 @@ let language = MainActor.assumeIsolated {
     let waiting = codex.replacingOccurrences(of: #""waiting":false"#, with: #""waiting":true"#)
     let older = offered("Claude Code").replacingOccurrences(of: #""other_copy":false"#, with: #""other_copy":true"#)
     let unreadable = offered("Codex").replacingOccurrences(of: #""unreadable":false"#, with: #""unreadable":true"#)
-    let one = #"{"name":"a","agent":"claude","title":"Claude Code","folder":"web-shop","idle_seconds":3,"live":true,"background_tasks":0}"#
+    let one = first
     func list(_ first: String...) -> String { (first + [gemini, open] + others).joined(separator: ",") }
     var states: [(String, Report, History)] = []
     states.append(("work", report(agents: working, known: known), history))
@@ -103,7 +123,7 @@ let language = MainActor.assumeIsolated {
     let model = Model(fixed: PanelState(report, now: time, calendar: utc), report: report, preferences: preferences, language: language)
     model.page = .updates
     try draw("settings-new-updates", SettingsView(model: model, now: time, calendar: utc), dark: dark, into: folder)
-    try draw("new-version", PanelView(model: model).modifier(PanelBackground()), dark: dark, into: folder)
+    try draw("new-version", PanelView(model: model).modifier(PanelGlass(.plain)), dark: dark, into: folder)
     preferences.newestVersion = nil
 }
 
@@ -135,7 +155,20 @@ let language = MainActor.assumeIsolated {
     var utc = Calendar(identifier: .gregorian)
     utc.timeZone = TimeZone(identifier: "UTC")!
     for dark in [false, true] {
-        func state(_ report: Report) -> PanelState { PanelState(report, now: now, calendar: utc) }
+        func state(_ report: Report, _ noticed: PanelState.Noticed = .init()) -> PanelState {
+            PanelState(report, noticed, now: now, calendar: utc)
+        }
+        let finished = report(agents: [first, lease("e", "gemini", "api-server", 20)].joined(separator: ",")).leases
+        try draw("wait", state(report(agents: [asking, second, third].joined(separator: ","))), dark: dark, into: folder)
+        try draw("offline", state(report(agents: [first, second].joined(separator: ",")), .init(offline: ["claude"])), dark: dark, into: folder)
+        try draw(
+            "back",
+            state(
+                report(agents: second, lid: true),
+                .init(finished: finished, summary: Summary(away: 4320, done: 2, working: 1, slept: 0, battery: 14))),
+            dark: dark, into: folder)
+        for count in [8, 32, 60] { try draw("crowd-\(count)", state(report(agents: crowd(count))), dark: dark, into: folder) }
+        try draw("crowd-filter", state(report(agents: crowd(32))), dark: dark, filter: .work, into: folder)
         try draw("idle", state(report(session: nil)), dark: dark, into: folder)
         try draw("agents", state(report(agents: agents)), dark: dark, into: folder)
         try draw("timer", state(report(timer: timer)), dark: dark, into: folder)
@@ -167,7 +200,7 @@ let language = MainActor.assumeIsolated {
         return state
     }
     func page(_ name: String, _ state: SetupState) throws {
-        try draw("setup-\(name)", SetupView(model: SetupModel(fixed: state)).modifier(PanelBackground()), dark: dark, into: folder)
+        try draw("setup-\(name)", SetupView(model: SetupModel(fixed: state)).modifier(WindowBackground()), dark: dark, into: folder)
     }
     let trust = "Codex skips new hooks until you trust them. Open Settings, then Hooks."
     let two = [setup("claude", "Claude Code"), setup("codex", "Codex", waiting: true, trust)]

@@ -10,6 +10,7 @@ from dataclasses import asdict, replace
 
 from . import (
     __version__,
+    activity,
     agents,
     clock,
     config,
@@ -88,6 +89,9 @@ def status_report() -> dict:
     now, table = clock.mono(), procs.process_table()
     found = leases.read_leases()
     live = [x for x in found if leases.lease_is_live(x, now, state.boot, table)]
+    for lease in live:
+        if activity.was_answered(lease, table):
+            lease.waiting = ""
     state.wait_until = state.wait_until if settings.wait_minutes and state.wait_until > now else 0.0
     held_back = state.held_back[0] if engine.reasons_to_stay_awake(state, settings, live)[1] else ""
     charge = power.battery() if held_back == power.BATTERY else None
@@ -299,6 +303,8 @@ def apply_config(new: config.Config, done: str) -> int:
         print("agent-awake: busy, nothing changed; try again", file=sys.stderr)
         return 1
     engine.reconcile(core.current(), new_settings=True)
+    if new.closed_lid != old.closed_lid:
+        paths.wake_watchdog()  # it looks after the switch every other second, but only once it knows
     print(done)
     return 0
 

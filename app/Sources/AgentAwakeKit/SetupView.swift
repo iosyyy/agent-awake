@@ -182,7 +182,7 @@ public final class SetupWindow: NSObject, NSWindowDelegate {
             let view = SetupView(model: model) { [weak self] in self?.window?.close() }
             let host = WholeWindow(
                 rootView: AnyView(
-                    view.background(PanelBackground.Fill()).background(
+                    view.background(WindowBackground.Fill()).background(
                         GeometryReader { proxy in
                             Color.clear
                                 .onAppear { self.resize(proxy.size) }

@@ -53,7 +53,8 @@ bar app leads you through it.
 
 - Only events that report something are used, never one that asks for permission: some agents stop a tool call when such
   a hook fails. Claude Code and Codex are the exception. They get `PreToolUse` too, where only exit code 2 blocks, and
-  agent-awake always exits with 0.
+  agent-awake always exits with 0. Claude Code also gets `PermissionRequest`, to show that it waits for you. Its hook runs
+  in the background and prints nothing, which leaves the decision to you as if it were not there.
 - An agent that starts our command from a plugin does not wait for it.
 - Hooks that are switched off in a settings file stay off. `install` then says so and changes nothing.
 - If an agent reports no end of a turn, its lease ends when the agent exits, or after 60 minutes without activity.

@@ -24,6 +24,11 @@ The first public version, 0.1.0.
 - `scripts/simulate.py`: the real program on a pretend Mac, for sleep, lids, batteries and heat.
 - A menu bar app, built from source: who is at work, a timer, a switch to turn it all off, and a settings window. It
   contains the command line tool and sets up your agents the first time you open it.
+- The panel shows what every session is doing, and first those that wait for you; Claude Code tells when it needs an
+  approval or an answer. Dozens of sessions are put together by project. It is made of the system's glass from macOS 26 on
+  and can be light, dark or like the Mac.
+- Notifications when an agent waits for you or cannot reach its service, and a summary when you come back (all off by default).
+- A sound when you close the lid and the Mac stays awake, and a shortcut to run when every agent is done.
 - The app speaks English and Simplified Chinese. It follows the Mac, or what you choose in its settings.
 - The app can look for a new version on GitHub, when you ask or once a day (off by default).
 - `timer`: stay awake for a while without an agent.

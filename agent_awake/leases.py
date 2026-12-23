@@ -61,6 +61,7 @@ class Lease:
     waiting: str = ""  # "approval" or "answer" while the agent waits for the user (see activity.py)
     waiting_since: float = 0.0  # monotonic
     waiting_for: tuple = ("", "")  # which helper asked, and a fingerprint of the tool call
+    waiting_shells: tuple = ()  # the agent's shells when it asked (see activity.was_answered)
     doing: str = ""  # the kind of work: "command", "edit", "read", "search", "think" or unknown
 
     def body(self) -> dict:
@@ -85,6 +86,7 @@ class Lease:
             "waiting": self.waiting,
             "waiting_since": self.waiting_since,
             "waiting_for": list(self.waiting_for),
+            "waiting_shells": list(self.waiting_shells),
             "doing": self.doing,
         }
 
@@ -136,6 +138,7 @@ def read_lease(path: Path) -> Lease | None:
         raw["waiting"] if raw.get("waiting") in ("approval", "answer") else "",
         num(raw.get("waiting_since"), 0.0),
         _pair(raw.get("waiting_for")),
+        tuple(p for p in (procs.valid_pid(x) for x in raw.get("waiting_shells") or []) if p),
         raw["doing"][:20] if isinstance(raw.get("doing"), str) else "",
     )
 
@@ -311,6 +314,10 @@ def touch_lease(
     pid_changed = existing is None or existing.pid != lease.pid
     if existing is not None:
         lease.tasks, lease.tasks_until = existing.tasks, existing.tasks_until  # never forget running tasks
+        if existing.boot == boot:
+            lease.waiting, lease.waiting_since = existing.waiting, existing.waiting_since
+            lease.waiting_for, lease.waiting_shells = existing.waiting_for, existing.waiting_shells
+            lease.doing = existing.doing
     write_lease(lease, in_place=not pid_changed)  # a new pid must wake the watchdog to watch it
     if pid_changed:
         log(f"{'new' if existing is None else 'refreshed'} lease {path.name} pid={lease.pid}")

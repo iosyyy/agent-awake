@@ -24,6 +24,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
             settings.open()
         }
         model.openPanel = { statusItem.toggle() }
+        model.closePanel = { statusItem.close() }
         model.registerShortcuts()
         (self.model, self.setup, self.settings, self.statusItem) = (model, setup, settings, statusItem)
         NSApp.mainMenu = menu()

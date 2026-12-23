@@ -144,5 +144,5 @@ private func state(
 
 @Test func everyLookIsDrawnDifferently() {
     let images = Icon.Look.allCases.compactMap { Icon.image($0).tiffRepresentation }
-    #expect(images.count == 4 && Set(images).count == 4)
+    #expect(images.count == 5 && Set(images).count == 5)
 }

@@ -46,8 +46,6 @@
 "%@. %@ needs your OK." = "%1$@，%2$@ 等你确认。";
 "All agents are done. Sleeps in %@" = "Agent 都做完了，%@后睡眠";
 "%@ left" = "还剩 %@";
-"%@ left. Press again to stop." = "还剩 %@，再按一次停止。";
-"%ld sessions" = "%ld 个会话";
 "%@, %@" = "%1$@，%2$@";
 "1 background task" = "1 个后台任务";
 "%ld background tasks" = "%ld 个后台任务";
@@ -63,13 +61,7 @@
 "Until…" = "直到…";
 "Until" = "直到";
 "Start" = "开始";
-"Working agents" = "在干活的 agent";
-"None. This list fills by itself." = "没有。有 agent 干活时会自动出现。";
-"Your Mac sleeps as usual until you turn this on again." = "重新打开之前，Mac 照常睡眠。";
-"Options" = "选项";
-"Keep awake with lid closed" = "合盖也保持唤醒";
 "Only while an agent works or a timer runs" = "只在 agent 干活或计时进行时";
-"Keep display on" = "屏幕常亮";
 "Settings…" = "设置…";
 "Agents…" = "Agent…";
 "Turn Off" = "关闭";
@@ -283,3 +275,88 @@
 "Hermes loads a plugin once you enable it. Run this in Terminal:" = "启用插件后，Hermes 才会加载它。在终端里运行：";
 "OpenClaw asks you before a plugin may see when a turn ends. Run this in Terminal:" = "插件要知道一轮何时结束，OpenClaw 会先征求你同意。在终端里运行：";
 "Add the plugin to the profile you use. Run this in Terminal:" = "把插件加到你使用的 profile。在终端里运行：";
+
+/* The panel: what goes on, in few words */
+"%ld waiting for you" = "%ld 个在等你";
+"%ld more working" = "另外 %ld 个在干活";
+"%ld working" = "%ld 个在干活";
+"Your Mac stays awake" = "Mac 会一直醒着";
+"Your Mac sleeps as usual" = "Mac 照常睡眠";
+"No connection" = "网络断了";
+"Check the network or the proxy" = "请检查网络或代理";
+"Awake until %@" = "保持到 %@";
+"Sleeps in %@" = "%@后可以睡眠";
+"Battery at %ld%%" = "电量只剩 %ld%%";
+"%@ needs your OK" = "%@ 等你确认";
+"Agents show up here while they work" = "有 agent 干活时，会自动出现在这里";
+"left of %@" = "还剩，共 %@";
+"Stop" = "停止";
+"Lid may close" = "合盖不睡";
+"Display stays on" = "屏幕常亮";
+"On" = "开";
+"Off" = "关";
+"Open" = "已展开";
+"Closed" = "已收起";
+
+/* The panel: one session */
+"Waiting" = "等你";
+"Offline" = "断网";
+"Working" = "在干活";
+"Background" = "后台";
+"Done" = "做完了";
+"Paused" = "暂停";
+"All" = "全部";
+"approve a command" = "等你批准一条命令";
+"approve an edit" = "等你批准改文件";
+"needs your OK" = "等你批准";
+"asked you something" = "等你回答";
+"no answer" = "服务没有回应";
+"the Mac may sleep" = "Mac 可能会睡眠";
+"running a command" = "正在运行命令";
+"changing files" = "正在改文件";
+"reading files" = "正在看文件";
+"searching" = "正在搜索";
+"thinking" = "正在思考";
+"done" = "做完了";
+"Go" = "去处理";
+"Go to %@" = "去 %@ 处理";
+"%ld more waiting for you" = "还有 %ld 个在等你";
+"Show fewer" = "收起";
+"Cannot tell where %@ runs" = "找不到 %@ 在哪个 app 里运行";
+"Look for “%@” in your terminals and editors." = "请在终端和编辑器里找“%@”。";
+
+/* When the user comes back */
+"You were away for %@" = "你离开了 %@";
+"Your Mac did not sleep" = "Mac 没有睡过";
+"Your Mac slept for %@" = "Mac 睡了 %@";
+"%@ and used %ld%% of the battery" = "%1$@，用了 %2$ld%% 的电";
+"%ld still working." = "%ld 个还在干活。";
+"%ld done." = "%ld 个做完了。";
+"%ld done, %ld still working." = "%1$ld 个做完了，%2$ld 个还在干活。";
+"%@ %@." = "%1$@%2$@。";
+"Got it" = "知道了";
+
+/* Notifications about waiting and the network */
+"%@ is waiting for you" = "%@ 在等你确认";
+"%@ asked you something." = "%@ 问了你一个问题。";
+"%@ goes on once you approve." = "%@ 停下来了，你批准后才会继续。";
+"%ld agents are waiting for you" = "%ld 个 agent 在等你";
+"Open the panel to see which ones." = "打开面板看是哪几个。";
+"%@ has no connection" = "%@ 连不上网络";
+"Its service does not answer. Check the network or the proxy." = "它的服务没有回应，请检查网络或代理。";
+
+/* Settings added with them */
+"Panel colours" = "面板外观";
+"Light" = "浅色";
+"Dark" = "深色";
+"An agent is waiting for you" = "有 agent 在等你";
+"It needs an approval or an answer. Claude Code only, so far." = "它需要你批准或回答。目前只支持 Claude Code。";
+"An agent has no connection" = "Agent 连不上网络";
+"Asks its service once a minute while it works, without your account." = "干活时每分钟访问一次它的服务地址，不带账号信息。";
+"What happened while you were away" = "你回来时给一份小结";
+"When you come back after 10 minutes or more." = "离开 10 分钟以上，回来时告诉你。";
+"Play a sound when the lid closes" = "合盖时响一声";
+"It tells you that the Mac stays awake. No sound: it goes to sleep." = "响了表示 Mac 会继续醒着，没响就是会睡眠。";
+"No sound" = "不响";
+"When every agent is done, run a shortcut" = "全部做完后运行快捷指令";
+"One of your own from the Shortcuts app, two minutes later." = "“快捷指令” app 里你自己的指令，做完 2 分钟后运行。";
