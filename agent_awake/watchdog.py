@@ -1,7 +1,7 @@
 """The watchdog: notices what hooks cannot, such as an agent that crashed.
 
 It sleeps in kqueue until a lease appears or disappears, a watched process exits, or a minute passes
-(five when no agent works)."""
+(five when no agent works). While the closed-lid switch is wanted it also sets that every other second."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from .log import bound_stderr, log
 
 SWEEP_SECONDS = 300  # safety sweep while nobody works
 WORKING_SWEEP_SECONDS = 60  # while an agent works: the session may have been ended by the user or lost
+LID_SECONDS = 2  # macOS clears the closed-lid switch now and then: set it again this often
 MIN_PASS_SECONDS = 1.0  # however often it is woken, never reconcile more often than this
 
 
@@ -40,6 +41,17 @@ def next_sweep(working: list[leases.Lease], now: float) -> float:
         if lease.tasks and lease.tasks_until > now:
             timeout = min(timeout, max(1.0, lease.tasks_until - now))
     return timeout
+
+
+def wait_and_keep_lid(kq, timeout: float) -> None:
+    """Wait for an event on `kq`. The switch stays off for at most LID_SECONDS when macOS cleared it."""
+    began, left = time.monotonic(), timeout
+    while True:
+        step = min(left, LID_SECONDS) if engine.State.load().lid_wanted else left
+        if kq.control(None, 8, step) or step >= left:
+            return
+        engine.keep_lid_switch()
+        left = max(0.0, timeout - (time.monotonic() - began))
 
 
 def wait_for_change(before=lambda: None) -> None:
@@ -77,7 +89,7 @@ def wait_for_change(before=lambda: None) -> None:
                         continue  # reconciled once already and still listed: wait for a real change
                     log(f"cannot watch pid {pid}: {exc}; relying on the sweep")
         _GONE_SEEN.intersection_update(gone)  # forget pids no lease mentions any more
-        kq.control(None, 8, timeout)
+        wait_and_keep_lid(kq, timeout)
         time.sleep(0.5)  # let a burst of lease writes settle
     finally:
         if dir_fd is not None:

@@ -11,7 +11,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 
-from . import clock, closed_lid, config, history, leases, paths, power, procs
+from . import clock, closed_lid, config, history, leases, lid, paths, power, procs
 from .core import NO_SESSION, Keeper
 from .leases import REBOOT_SLACK_SECONDS, num
 from .log import log
@@ -36,6 +36,7 @@ class State:
     problem: str = ""  # why it could not be started
     held_back: list[str] = field(default_factory=list)  # why the Mac may sleep although an agent works
     power_checked_at: float = -1e18  # monotonic time battery and heat were last looked at
+    lid_wanted: bool = False  # at the last pass: should the closed-lid switch be on?
     lid_checked_at: float = -1e18  # monotonic time the closed-lid switch was last set
     lid_problem: str = ""  # why it could not be set
     agent_worked: bool = False  # at the last pass
@@ -62,6 +63,7 @@ class State:
                     x for x in (power.BATTERY, power.HEAT, power.UNPLUGGED) if x in (raw.get("held_back") or ())
                 ],
                 power_checked_at=num(raw.get("power_checked_at"), -1e18),
+                lid_wanted=raw.get("lid_wanted") is True,
                 lid_checked_at=num(raw.get("lid_checked_at"), -1e18),
                 lid_problem=str(raw.get("lid_problem", "")),
                 agent_worked=raw.get("agent_worked") is True,
@@ -205,6 +207,17 @@ def end_session(keeper: Keeper, for_good: bool = False) -> bool:
         ended = not state.owned
         state.save()
         return ended
+
+
+def keep_lid_switch() -> None:
+    """macOS may have cleared the closed-lid switch: set it again if the last pass wanted it on."""
+    try:
+        with locked(0):
+            state = State.load()
+            if state.lid_wanted and state.expires_at > clock.mono() and not lid.external_display_online():
+                closed_lid.turn_on(state.boot)  # what goes wrong is reported by the next pass
+    except LockBusy:
+        pass  # whoever holds it decides about the switch, too
 
 
 def update_wait(state: State, settings: config.Config, agent_works: bool) -> None:

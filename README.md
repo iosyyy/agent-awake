@@ -175,7 +175,8 @@ the lid is shut". It needs no root, but Apple does not document it, so a macOS u
 - **The switch does not end by itself** when agent-awake is killed. The watchdog, which launchd starts again, turns it
   off; that is why the setting needs an installed watchdog. A restart clears it too.
 - **With an external display** macOS uses the same switch itself, so agent-awake leaves it alone. If you unplug the
-  display while the lid is shut, the Mac sleeps, even if an agent works.
+  display while the lid is shut, the Mac sleeps, even if an agent works. Open the lid first, unplug, wait a few seconds,
+  then close it.
 - It is one switch for the whole Mac. Do not use the closed-lid mode of another keep-awake app at the same time.
 
 ## Uninstall
