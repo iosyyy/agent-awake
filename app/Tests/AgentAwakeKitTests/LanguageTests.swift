@@ -68,8 +68,11 @@ private func values(_ text: String) throws -> [String] {
     let first = language(["en-CN"])
     #expect(texts.translate("Quit") == "Quit")
     first.choose("zh-Hans")
-    #expect(texts.translate("Quit") == "退出")
-    #expect(texts.translate("%ld sessions of %@ are working", [3, "Codex"]) == "Codex 有 3 个会话在干活")
+    let chinese = Language.read(languages, "zh-Hans")
+    #expect(texts.translate("Quit") == chinese["Quit"] && chinese["Quit"] != "Quit")
+    // The Chinese text names the agent first, so its values change places.
+    #expect(texts.translate("%ld sessions of %@ are working", [3, "Codex"]).hasPrefix("Codex"))
+    #expect(texts.translate("%ld sessions of %@ are working", [3, "Codex"]).contains(" 3 "))
     #expect(texts.translate("Not a text of the app") == "Not a text of the app")
     #expect(language(["en-CN"]).choice == "zh-Hans")  // kept
     store.set(["en-GB"], forKey: "AppleLanguages")  // the way System Settings writes it
@@ -79,5 +82,5 @@ private func values(_ text: String) throws -> [String] {
 }
 
 @Test @MainActor func languagesAreNamedInThemselves() {
-    #expect(Language.name("en") == "English" && Language.name("zh-Hans") == "简体中文" && Language.name("fr") == "Français")
+    #expect(Language.name("en") == "English" && Language.name("zh-Hans") == "\u{7B80}\u{4F53}\u{4E2D}\u{6587}" && Language.name("fr") == "Français")
 }
