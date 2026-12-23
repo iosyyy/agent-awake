@@ -1,0 +1,35 @@
+# Security policy
+
+agent-awake runs as you, on your Mac, every time your coding agent uses a tool. Its rules follow from that.
+
+- **No root.** It installs no privileged helper and no `sudoers` rule, and changes no `pmset` setting.
+- **Almost no network.** It opens no port and sends no telemetry. The command line tool makes no request. The app asks
+  GitHub for the newest version number when you press *Check Now*, or once a day if you turn that on.
+- **It keeps little.** Lease files hold the session id, the agent's process id and program path, the ids of background
+  processes, the name of the folder it works in, and times. The log names sessions and processes too. A record of the
+  last eight days holds which agent worked when, and when the Mac slept. Prompts, commands and results are not stored.
+- **It changes files that are not its own**: the hook settings of the agents you choose, listed in
+  [docs/agents.md](docs/agents.md). It backs each up first.
+- **One optional setting changes the kernel's state.** `closed_lid`, off by default, turns on a system-wide switch that
+  stops a closed MacBook from sleeping. The watchdog turns it off when nobody works, after
+  the wait you may have set; a restart clears it.
+- **Every session ends by itself** after 60 minutes at most. Only the watchdog or a hook renews it, and only
+  while an agent works, one of its background tasks runs, a timer you started has not ended (24 hours at most), or
+  the wait you set (30 minutes at most) is not over.
+- **No other software** is downloaded, bundled or controlled.
+
+## Supported versions
+
+agent-awake is pre-1.0. Fixes go into the latest release and `main`.
+
+## Reporting a vulnerability
+
+Please report security problems privately through GitHub's
+[private vulnerability reporting](https://github.com/iosyyy/agent-awake/security/advisories/new) (the repository's
+**Security** tab → **Report a vulnerability**), not in a public issue.
+
+Include what you found, how to reproduce it, the version or commit, and the impact you see. Leave out session ids and
+transcripts.
+
+You can expect an acknowledgement within 7 days, and an assessment with a plan within 30 days. Please give us a
+reasonable time to fix the problem before you disclose it publicly.

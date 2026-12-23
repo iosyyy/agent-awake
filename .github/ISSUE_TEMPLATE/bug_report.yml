@@ -1,0 +1,45 @@
+name: Bug report
+description: The Mac slept, stayed awake, or something else went wrong
+title: 'bug: '
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, what you expected, and the steps to get there.
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `agent-awake status`
+      description: Best taken while the problem is there. Remove session ids and anything private.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Mac model, macOS version, agent and its version, other keep-awake apps you run.
+    validations:
+      required: true
+  - type: dropdown
+    id: lid
+    attributes:
+      label: Lid, display and power
+      options:
+        - Lid open
+        - Lid closed, no external display, on power
+        - Lid closed, no external display, on battery
+        - Lid closed, external display connected
+        - Desktop Mac
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: The matching part of `~/.local/share/agent-awake/log`, and `agent-awake audit` if the Mac slept.
+      render: text

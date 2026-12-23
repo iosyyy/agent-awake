@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-awake"
+description = "Keep a Mac awake while Claude Code or Codex is working, and let it sleep again afterwards"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+# Standard library only at runtime: no dependencies.
+dependencies = []
+dynamic = ["version"]
+classifiers = ["Operating System :: MacOS", "Environment :: Console", "Programming Language :: Python :: 3"]
+
+[project.urls]
+Repository = "https://github.com/iosyyy/agent-awake"
+Changelog = "https://github.com/iosyyy/agent-awake/blob/main/CHANGELOG.md"
+
+[project.scripts]
+agent-awake = "agent_awake.cli:console_main"
+
+[tool.setuptools]
+packages = ["agent_awake"]
+
+[tool.setuptools.dynamic]
+version = { attr = "agent_awake.__version__" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+# pycodestyle errors / warnings, pyflakes, isort, bugbear, pyupgrade
+select = ["E", "W", "F", "I", "B", "UP"]

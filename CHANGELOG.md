@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+The first public version, 0.1.0.
+
+### Added
+
+- Hooks for Claude Code and Codex that keep the Mac awake while at least one agent works.
+- The same for 25 more agents, written from their documentation and not yet tried with the real programs; see
+  [the list](docs/agents.md). `install --agent` and `uninstall --agent` pick single ones.
+- Its own core on macOS power assertions, with nothing else to install. macOS ends a session by itself when its time is
+  up or the program behind it is gone.
+- [Instructions for an agent](docs/install-with-an-agent.md) that installs agent-awake for you.
+- `status` says when Codex still skips the hooks because you have not trusted them.
+- A watchdog that notices crashed agents and finished background commands.
+- `install` and `uninstall` with `--dry-run`, backups and roll-back; `status`, `config`, `audit` and `sweep`.
+- Settings: `enabled`, `keep_display_on`, `closed_lid`, `wait_minutes`, `low_battery_percent` and `only_while_charging`.
+- `history`: what kept the Mac awake during the last days, and whether it slept meanwhile.
+- `closed_lid` (experimental, off by default): also keeps a closed MacBook awake. Tested against a simulated Mac only.
+- `scripts/simulate.py`: the real program on a pretend Mac, for sleep, lids, batteries and heat.
+- A menu bar app, built from source: who is at work, a timer, a switch to turn it all off, and a settings window. It
+  contains the command line tool and sets up your agents the first time you open it.
+- The app can look for a new version on GitHub, when you ask or once a day (off by default).
+- `timer`: stay awake for a while without an agent.
+- The session ends at low battery (10% unless you change it), or when macOS reports critical heat, and comes back when that is over.
+- `status` shows the name of the folder each agent works in.

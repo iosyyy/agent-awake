@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }} · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, python: system }
+          - { os: macos-26, python: system }
+          - { os: macos-26, python: '3.13' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        if: matrix.python != 'system'
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Choose Python
+        run: |
+          if [ "${{ matrix.python }}" = system ]; then python=/usr/bin/python3; else python=$(command -v python3); fi
+          "$python" --version
+          echo "PYTHON=$python" >> "$GITHUB_ENV"
+      - name: Unit tests (empty HOME, like a fresh Mac)
+        run: HOME="$(mktemp -d)" "$PYTHON" -m unittest discover -s tests -t .
+      - name: End to end, with a real launchd job
+        run: '"$PYTHON" scripts/e2e.py --launchd'
+
+  app:
+    name: Menu bar app
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tests
+        run: ./scripts/test_app.sh
+      - name: Build the app
+        run: ./scripts/build_app.sh
+      - name: Draw every state of the panel
+        run: cd app && swift run Snapshots "$RUNNER_TEMP/panel"
+
+  lint:
+    name: ruff
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m pip install ruff==0.17.8
+      - run: ruff check .
+      - run: ruff format --check .
+
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [test, app, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != success ]; then echo "::error::a required job ended with: $r"; exit 1; fi
+          done
