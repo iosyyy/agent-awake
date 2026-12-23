@@ -76,13 +76,13 @@ public struct SettingsState: Equatable {
         lanes = order.enumerated().map { index, id in
             let spans = todays.filter { $0.agent == id }
             return Lane(
-                id: id, title: spans[0].title,
+                id: id, title: id == "timer" ? tr("Timer") : spans[0].title,
                 bars: spans.map {
                     let from = Double($0.start) - day.timeIntervalSince1970
                     return Lane.Bar(from: from / length, to: (Double($0.end) - day.timeIntervalSince1970) / length)
                 }, total: Self.time(Self.total(spans)), color: id == "timer" ? 2 : index % 2)
         }
-        today = lanes.isEmpty ? "" : Self.time(Self.total(todays)) + " in all"
+        today = lanes.isEmpty ? "" : tr("%@ in all", Self.time(Self.total(todays)))
 
         let monday = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? day
         let weeks = Self.total(history.spans.compactMap { Self.cut($0, monday, tomorrow) })
@@ -91,10 +91,9 @@ public struct SettingsState: Equatable {
         sleeps = slept.count
         if let last = slept.last {
             let start = Date(timeIntervalSince1970: TimeInterval(last.start))
-            let name = Self.weekdays[calendar.component(.weekday, from: start) - 1]
-            lastSleep =
-                "\(name) \(PanelState.clock(start, calendar)), for \(PanelState.length(last.end - last.start))"
-                + Self.reason(last.cause)
+            let name = Self.weekdays()[calendar.component(.weekday, from: start) - 1]
+            let length = PanelState.length(last.end - last.start)
+            lastSleep = tr("%@ %@, for %@", name, PanelState.clock(start, calendar), length) + Self.reason(last.cause)
         }
         outcomes = Self.outcomes(report)
     }
@@ -103,27 +102,27 @@ public struct SettingsState: Equatable {
         _ agent: Report.Setup, _ working: [Report.Agent], _ spans: [History.Span], _ seconds: Int, _ now: Date
     ) -> AgentCard {
         var card = AgentCard(
-            id: agent.id, title: agent.title, monogram: monogram(agent.title), status: "Ready",
+            id: agent.id, title: agent.title, monogram: monogram(agent.title), status: tr("Ready"),
             today: seconds == 0 ? "" : time(seconds), live: !working.isEmpty, bad: agent.needsAttention,
             on: agent.installed)
         if agent.otherCopy {
-            (card.status, card.help) = ("An older setup is in the way", .replaceOlder)
+            (card.status, card.help) = (tr("An older setup is in the way"), .replaceOlder)
         } else if agent.unreadable {
-            (card.status, card.help) = ("Its settings file cannot be read", .showFile(path: agent.file))
+            (card.status, card.help) = (tr("Its settings file cannot be read"), .showFile(path: agent.file))
         } else if !agent.installed {
-            card.status = "Not set up"
+            card.status = tr("Not set up")
         } else if agent.waiting {
             if agent.stepCommand.isEmpty {
-                (card.status, card.help) = ("Skips the hooks until you trust them", .openCodex)
+                (card.status, card.help) = (tr("Skips the hooks until you trust them"), .openCodex)
             } else {
-                (card.status, card.help) = ("Run \(agent.stepCommand)", .copy(command: agent.stepCommand))
+                (card.status, card.help) = (tr("Run %@", agent.stepCommand), .copy(command: agent.stepCommand))
             }
         } else if working.count > 1 {
-            card.status = "\(working.count) sessions working"
+            card.status = tr("%ld sessions working", working.count)
         } else if working.count == 1 {
             let since = spans.last { $0.agent == agent.id && $0.goingOn }?.start
             let minutes = since.map { (Int(now.timeIntervalSince1970) - $0) / 60 } ?? 0
-            card.status = minutes < 1 ? "1 session working" : "Working for \(time(minutes * 60))"
+            card.status = minutes < 1 ? tr("1 session working") : tr("Working for %@", time(minutes * 60))
         }
         return card
     }
@@ -133,15 +132,17 @@ public struct SettingsState: Equatable {
         return special[title] ?? String(title.prefix(2))
     }
 
-    /// Not the calendar's own names: those follow the language of the Mac, and the rest of the window is English.
-    private static let weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    /// Not the calendar's own names: those follow the language of the Mac, not the one chosen for the app.
+    private static func weekdays() -> [String] {
+        [tr("Sunday"), tr("Monday"), tr("Tuesday"), tr("Wednesday"), tr("Thursday"), tr("Friday"), tr("Saturday")]
+    }
 
     private static func reason(_ cause: String) -> String {
         switch cause {
-        case "lid": return ": the lid was closed"
-        case "chosen": return ": you chose Sleep"
-        case "idle": return ": nothing kept it awake"
-        case "battery": return ": the battery was almost empty"
+        case "lid": return tr(": the lid was closed")
+        case "chosen": return tr(": you chose Sleep")
+        case "idle": return tr(": nothing kept it awake")
+        case "battery": return tr(": the battery was almost empty")
         default: return ""
         }
     }
@@ -151,16 +152,16 @@ public struct SettingsState: Equatable {
         let wait = on ? settings.waitMinutes : 0
         let lid = on && settings.closedLid
         return [
-            Outcome(what: "You walk away", result: on ? "Stays awake" : "Sleeps", awake: on, lidShut: false),
+            Outcome(what: tr("You walk away"), result: on ? tr("Stays awake") : tr("Sleeps"), awake: on, lidShut: false),
             Outcome(
-                what: "Lid closed, no display attached", result: lid ? "Stays awake" : "Sleeps", awake: lid,
+                what: tr("Lid closed, no display attached"), result: lid ? tr("Stays awake") : tr("Sleeps"), awake: lid,
                 lidShut: true),
             Outcome(
                 what: on && settings.onlyWhileCharging
-                    ? "You unplug the charger" : "Battery falls to \(settings.lowBatteryPercent)%",
-                result: "Sleeps", awake: false, lidShut: false),
+                    ? tr("You unplug the charger") : tr("Battery falls to %ld%%", settings.lowBatteryPercent),
+                result: tr("Sleeps"), awake: false, lidShut: false),
             Outcome(
-                what: "The last agent is done", result: wait > 0 ? "Sleeps in \(wait) min" : "Sleeps",
+                what: tr("The last agent is done"), result: wait > 0 ? tr("Sleeps in %ld min", wait) : tr("Sleeps"),
                 awake: wait > 0, lidShut: false),
         ]
     }
@@ -185,8 +186,7 @@ public struct SettingsState: Equatable {
 
     static func time(_ seconds: Int) -> String {
         let minutes = seconds / 60
-        if minutes < 1 { return "under 1 min" }
-        if minutes < 60 { return "\(minutes) min" }
-        return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
+        if minutes < 1 { return tr("under 1 min") }
+        return PanelState.length(minutes * 60)
     }
 }

@@ -1,4 +1,4 @@
-// swift run Snapshots <folder>: draws the panel, the settings and the setup window in every state, light and dark, to PNG files.
+// swift run Snapshots <folder> [language, such as zh-Hans]: draws the panel, the settings and the setup window in every state, light and dark, to PNG files.
 import AgentAwakeKit
 import AppKit
 import SwiftUI
@@ -42,9 +42,17 @@ func report(
 }
 
 let preferences = MainActor.assumeIsolated { Preferences(UserDefaults(suiteName: "agent-awake-snapshots")!) }
+let language = MainActor.assumeIsolated {
+    let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let language = Language(
+        folder: app.appendingPathComponent("Languages"), store: UserDefaults(suiteName: "agent-awake-snapshots")!,
+        domain: nil, ofTheMac: { ["en"] })
+    language.choose(CommandLine.arguments.dropFirst(2).first)
+    return language
+}
 
 @MainActor func draw(_ name: String, _ state: PanelState, dark: Bool, choosing: Date? = nil, into folder: URL) throws {
-    let model = Model(fixed: state, choosingTime: choosing, preferences: preferences)
+    let model = Model(fixed: state, choosingTime: choosing, preferences: preferences, language: language)
     try draw(name, PanelView(model: model).modifier(PanelBackground()), dark: dark, into: folder)
 }
 
@@ -85,14 +93,14 @@ let preferences = MainActor.assumeIsolated { Preferences(UserDefaults(suiteName:
     for (name, report, history) in states {
         for page in Model.Page.allCases where name == "work" || page == .overview || page == .agents {
             let model = Model(
-                fixed: PanelState(report, now: time, calendar: utc), report: report, history: history, preferences: preferences)
+                fixed: PanelState(report, now: time, calendar: utc), report: report, history: history, preferences: preferences, language: language)
             model.page = page
             try draw("settings-\(name)-\(page.rawValue)", SettingsView(model: model, now: time, calendar: utc), dark: dark, into: folder)
         }
     }
     preferences.newestVersion = "0.2.0"
     let report = report(agents: working, known: known)
-    let model = Model(fixed: PanelState(report, now: time, calendar: utc), report: report, preferences: preferences)
+    let model = Model(fixed: PanelState(report, now: time, calendar: utc), report: report, preferences: preferences, language: language)
     model.page = .updates
     try draw("settings-new-updates", SettingsView(model: model, now: time, calendar: utc), dark: dark, into: folder)
     try draw("new-version", PanelView(model: model).modifier(PanelBackground()), dark: dark, into: folder)

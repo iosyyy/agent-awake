@@ -24,6 +24,7 @@ The first public version, 0.1.0.
 - `scripts/simulate.py`: the real program on a pretend Mac, for sleep, lids, batteries and heat.
 - A menu bar app, built from source: who is at work, a timer, a switch to turn it all off, and a settings window. It
   contains the command line tool and sets up your agents the first time you open it.
+- The app speaks English and Simplified Chinese. It follows the Mac, or what you choose in its settings.
 - The app can look for a new version on GitHub, when you ask or once a day (off by default).
 - `timer`: stay awake for a while without an agent.
 - The session ends at low battery (10% unless you change it), or when macOS reports critical heat, and comes back when that is over.

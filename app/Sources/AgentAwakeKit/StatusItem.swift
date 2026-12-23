@@ -64,15 +64,15 @@ public final class StatusItem: NSObject, NSWindowDelegate {
             menu.addItem(entry)
         }
         let (model, state) = (model, model.state)
-        add("Settings…", ",") { model.show(.overview) }
-        add("Agents…") { model.show(.agents) }
+        add(tr("Settings…"), ",") { model.show(.overview) }
+        add(tr("Agents…")) { model.show(.agents) }
         menu.addItem(.separator())
-        add(state.enabled ? "Turn Off" : "Turn On", enabled: state.ready) { model.setEnabled(!state.enabled) }
-        add(state.chip == .hour ? "Stop the Timer" : "Stay Awake for 1 Hour", enabled: state.ready) {
+        add(state.enabled ? tr("Turn Off") : tr("Turn On"), enabled: state.ready) { model.setEnabled(!state.enabled) }
+        add(state.chip == .hour ? tr("Stop the Timer") : tr("Stay Awake for 1 Hour"), enabled: state.ready) {
             model.press(.hour)
         }
         menu.addItem(.separator())
-        add("Quit") { model.quit() }
+        add(tr("Quit")) { model.quit() }
         // With a menu of its own the icon would open it on every click, so it has one only for this moment.
         item.menu = menu
         item.button?.performClick(nil)

@@ -13,14 +13,14 @@ public struct PanelState: Equatable, Sendable {
 
         public var title: String {
             switch self {
-            case .halfHour: return "30 min"
-            case .hour: return "1 h"
-            case .fourHours: return "4 h"
-            case .until: return "Until…"
+            case .halfHour: return tr("%ld min", 30)
+            case .hour: return tr("%ld h", 1)
+            case .fourHours: return tr("%ld h", 4)
+            case .until: return tr("Until…")
             }
         }
 
-        /// What to pass to `agent-awake timer`; nil for "Until…", which asks for a time first.
+        /// What to pass to `agent-awake timer`; nil for tr("Until…"), which asks for a time first.
         public var length: String? {
             switch self {
             case .halfHour: return "30m"
@@ -37,14 +37,14 @@ public struct PanelState: Equatable, Sendable {
 
         public var title: String {
             switch self {
-            case .setUp: return "Set Up Agents…"
-            case .review: return "Review Agents…"
-            case .updateTool: return "Update the Tool"
+            case .setUp: return tr("Set Up Agents…")
+            case .review: return tr("Review Agents…")
+            case .updateTool: return tr("Update the Tool")
             }
         }
     }
 
-    public var title = "Checking…"
+    public var title = tr("Checking…")
     public var detail = ""
     public var look = Icon.Look.sleep
     public var enabled = true
@@ -66,8 +66,9 @@ public struct PanelState: Equatable, Sendable {
         look = .warning
     }
 
-    public static let notSetUp = PanelState(
-        failure: "Not set up yet", detail: "Choose your agents to get started", step: .setUp)
+    public static var notSetUp: PanelState {
+        PanelState(failure: tr("Not set up yet"), detail: tr("Choose your agents to get started"), step: .setUp)
+    }
 
     var warning: Bool { look == .warning }
     var awake: Bool { look == .awake }
@@ -86,7 +87,7 @@ public struct PanelState: Equatable, Sendable {
         lidCovered = report.settings.closedLid
         keepDisplayOn = report.settings.keepDisplayOn
         guard enabled else {
-            (title, detail, look) = ("Turned off", "Agents do not keep your Mac awake", .off)
+            (title, detail, look) = (tr("Turned off"), tr("Agents do not keep your Mac awake"), .off)
             return
         }
         let working = report.working
@@ -98,46 +99,49 @@ public struct PanelState: Equatable, Sendable {
         if let timer = report.timer {
             left = Self.countdown(timer.endsAt - Int(now.timeIntervalSince1970))
             end = Self.clock(Date(timeIntervalSince1970: TimeInterval(timer.endsAt)), calendar)
-            timerText = "\(left) left. Press again to stop."
+            timerText = tr("%@ left. Press again to stop.", left)
             chip = [1800: .halfHour, 3600: .hour, 14400: .fourHours][timer.length] ?? .until
         }
 
         if let problem = report.problem {
-            warn("Cannot keep your Mac awake", problem)
+            warn(tr("Cannot keep your Mac awake"), problem)
         } else if !report.heldBack.isEmpty {
             switch report.heldBack {
             case "battery":
                 warn(
-                    "Stopped: battery at \(report.batteryPercent ?? report.settings.lowBatteryPercent)%",
-                    "Connect the charger to continue")
+                    tr("Stopped: battery at %ld%%", report.batteryPercent ?? report.settings.lowBatteryPercent),
+                    tr("Connect the charger to continue"))
             case "unplugged":
-                (title, detail) = ("Your Mac can sleep", "Agents count only while it is charging")
-            default: warn("Stopped: too hot", "Continues when your Mac has cooled down")
+                (title, detail) = (tr("Your Mac can sleep"), tr("Agents count only while it is charging"))
+            default: warn(tr("Stopped: too hot"), tr("Continues when your Mac has cooled down"))
             }
         } else if working.isEmpty && report.timer == nil && report.waitRemaining == nil {
             if nothingSetUp {
                 warn(Self.notSetUp.title, Self.notSetUp.detail)
             } else if !broken.isEmpty, !report.agents.contains(where: { $0.installed && !$0.needsAttention }) {
-                let count = broken.count == 1 ? "1 agent needs" : "\(broken.count) agents need"
-                warn("Your agents are not connected", "\(count) your attention")
+                warn(
+                    tr("Your agents are not connected"),
+                    broken.count == 1
+                        ? tr("1 agent needs your attention") : tr("%ld agents need your attention", broken.count))
             } else {
-                (title, detail) = ("Your Mac can sleep", "No agent is working")
+                (title, detail) = (tr("Your Mac can sleep"), tr("No agent is working"))
             }
         } else if report.sessionRemaining ?? 0 <= 0 {
-            warn("Your Mac may sleep", "Nothing keeps it awake right now")
+            warn(tr("Your Mac may sleep"), tr("Nothing keeps it awake right now"))
         } else {
-            (title, look) = ("Staying awake", .awake)
+            (title, look) = (tr("Staying awake"), .awake)
             if !working.isEmpty {
-                detail = Self.sentence(working) + (report.timer == nil ? "" : ", and until \(end)")
+                detail = Self.sentence(working)
+                if report.timer != nil { detail = tr("%@, and until %@", detail, end) }
             } else if report.timer != nil {
-                detail = "\(left) left"
+                detail = tr("%@ left", left)
             } else {
-                detail = "All agents are done. Sleeps in \(Self.length(report.waitRemaining ?? 0))"
+                detail = tr("All agents are done. Sleeps in %@", Self.length(report.waitRemaining ?? 0))
             }
             if !report.closedLidProblem.isEmpty {
-                warn("Awake only with the lid open", "macOS refused the closed-lid switch")
+                warn(tr("Awake only with the lid open"), tr("macOS refused the closed-lid switch"))
             } else if let waiting = report.agents.first(where: { $0.installed && $0.waiting }) {
-                detail += ". \(waiting.title) needs your OK."
+                detail = tr("%@. %@ needs your OK.", detail, waiting.title)
             }
         }
         switch iconText {
@@ -153,10 +157,10 @@ public struct PanelState: Equatable, Sendable {
 
     static func sentence(_ working: [Report.Agent]) -> String {
         let kinds = Set(working.map(\.agent)).count
-        if working.count == 1 { return "\(working[0].title) is working" }
+        if working.count == 1 { return tr("%@ is working", working[0].title) }
         return kinds == 1
-            ? "\(working.count) sessions of \(working[0].title) are working"
-            : "\(working.count) sessions of \(kinds) agents are working"
+            ? tr("%ld sessions of %@ are working", working.count, working[0].title)
+            : tr("%ld sessions of %ld agents are working", working.count, kinds)
     }
 
     /// Several sessions of one agent in one project are one row: they would all have the same name.
@@ -170,19 +174,19 @@ public struct PanelState: Equatable, Sendable {
         }
         return order.map { key in
             let group = groups[key]!, first = group[0]
-            let doing = group.count == 1 ? Self.doing(first) : "\(group.count) sessions"
+            let doing = group.count == 1 ? Self.doing(first) : tr("%ld sessions", group.count)
             return AgentRow(
                 id: key,
                 title: first.folder.isEmpty ? first.title : first.folder,
-                detail: first.folder.isEmpty ? doing : "\(first.title), \(doing)")
+                detail: first.folder.isEmpty ? doing : tr("%@, %@", first.title, doing))
         }
     }
 
     private static func doing(_ agent: Report.Agent) -> String {
         if agent.backgroundTasks > 0 {
-            return agent.backgroundTasks == 1 ? "1 background task" : "\(agent.backgroundTasks) background tasks"
+            return agent.backgroundTasks == 1 ? tr("1 background task") : tr("%ld background tasks", agent.backgroundTasks)
         }
-        return agent.idleSeconds < 60 ? "active now" : "active \(agent.idleSeconds / 60) min ago"
+        return agent.idleSeconds < 60 ? tr("active now") : tr("active %ld min ago", agent.idleSeconds / 60)
     }
 
     /// Hours and minutes, rounded up: 1:00 until the last hour has begun.
@@ -193,8 +197,8 @@ public struct PanelState: Equatable, Sendable {
 
     static func length(_ seconds: Int) -> String {
         let minutes = (seconds + 59) / 60
-        if minutes < 60 { return "\(minutes) min" }
-        return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
+        if minutes < 60 { return tr("%ld min", minutes) }
+        return minutes % 60 == 0 ? tr("%ld h", minutes / 60) : tr("%ld h %ld min", minutes / 60, minutes % 60)
     }
 
     public static func clock(_ date: Date, _ calendar: Calendar = .current) -> String {

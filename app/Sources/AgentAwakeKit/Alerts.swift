@@ -25,10 +25,10 @@ public enum News: Equatable {
     var text: (title: String, body: String) {
         switch self {
         case .done(let sleeps):
-            return ("All agents are done", sleeps ? "Your Mac may sleep again." : "Your Mac stays awake a while longer.")
-        case .letSleep("battery"): return ("The battery is low", "Your Mac may sleep, although an agent is still working.")
-        case .letSleep: return ("Your Mac is too hot", "It may sleep, although an agent is still working.")
-        case .silent(let agent): return ("\(agent) stopped reporting", "Open Settings, then Agents, to see why.")
+            return (tr("All agents are done"), sleeps ? tr("Your Mac may sleep again.") : tr("Your Mac stays awake a while longer."))
+        case .letSleep("battery"): return (tr("The battery is low"), tr("Your Mac may sleep, although an agent is still working."))
+        case .letSleep: return (tr("Your Mac is too hot"), tr("It may sleep, although an agent is still working."))
+        case .silent(let agent): return (tr("%@ stopped reporting", agent), tr("Open Settings, then Agents, to see why."))
         }
     }
 }

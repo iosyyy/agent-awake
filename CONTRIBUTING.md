@@ -33,6 +33,14 @@ and is meant for CI machines.
 - **Changes to the panel come with pictures**: `cd app && swift run Snapshots /tmp/panel` draws every state.
 - New settings and commands are agreed in an issue first.
 
+## Another language for the app
+
+Copy `app/Languages/zh-Hans.lproj` to a folder named after your language, such as `fr.lproj`, and translate the right side
+of `Localizable.strings`. That is all: the app finds the folder by itself. `./scripts/test_app.sh` tells you what is
+missing, and `cd app && swift run Snapshots /tmp/panel fr` draws every window in it.
+
+A new text in the app goes through `tr("…")` and gets a line in every language; the same test checks that.
+
 ## Pull requests
 
 1. Start from the latest `main`; one topic per pull request.
@@ -42,5 +50,5 @@ and is meant for CI machines.
    with `README.md`.
 5. Say what you could not test, such as a real lid close, and on which Mac and macOS version you tested the rest.
 
-Code, comments and docs are in English; `README.zh-CN.md` is the one exception. Commits follow
+Code, comments and docs are in English; `README.zh-CN.md` and the translations are the exceptions. Commits follow
 [Conventional Commits](https://www.conventionalcommits.org/).

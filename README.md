@@ -102,6 +102,8 @@ The app contains the command line tool. The first time you open it, it asks whic
   notifications, keyboard shortcuts, opening at login, new versions, and removing agent-awake.
 - **Quitting the app changes nothing about agents**; they still keep the Mac awake, and a timer keeps running. The app
   asks whether you want to turn agent-awake off too.
+- The app speaks English and Simplified Chinese. It follows your Mac; the globe at the bottom of the settings changes it.
+  The command line tool and the log stay English.
 - If the menu bar has no room for the icon, open the app again: the panel then appears at the top right.
 - **New versions:** the app can ask GitHub for the newest version number, when you press *Check Now* or once a day if you
   turn that on. It does not replace itself; you download or build the new one.

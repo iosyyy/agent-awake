@@ -67,7 +67,7 @@ private func tool(_ script: String) throws -> Tool {
         [ "$2" = 4h ] && sleep 0.5
         echo "$2" >> "$(dirname "$0")/order"
         """)
-    let model = Model(tool: tool, preferences: try scratchPreferences())
+    let model = Model(tool: tool, preferences: try scratchPreferences(), language: Language(texts: Texts(), domain: nil))
     model.press(.fourHours)
     model.press(.halfHour)
     model.stopTimer()
@@ -89,7 +89,7 @@ private func tool(_ script: String) throws -> Tool {
         [ "$1" = config ] || exit 1
         echo "$2 $3" >> "$(dirname "$0")/order"
         """)
-    let model = Model(tool: tool, preferences: try scratchPreferences())
+    let model = Model(tool: tool, preferences: try scratchPreferences(), language: Language(texts: Texts(), domain: nil))
     model.setEnabled(false)
     model.setKeepDisplayOn(true)
     model.setClosedLid(false)

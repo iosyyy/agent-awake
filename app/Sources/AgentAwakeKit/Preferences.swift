@@ -8,9 +8,9 @@ public final class Preferences: ObservableObject {
 
         var title: String {
             switch self {
-            case .nothing: return "Only the icon"
-            case .timer: return "Time left on a timer"
-            case .agents: return "Number of working agents"
+            case .nothing: return tr("Only the icon")
+            case .timer: return tr("Time left on a timer")
+            case .agents: return tr("Number of working agents")
             }
         }
     }

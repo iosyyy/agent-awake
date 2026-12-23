@@ -1,0 +1,285 @@
+/* Simplified Chinese. The left side is the English text of the app; what is missing here is shown in English.
+   %@ and %ld stand for values. Write %1$@, %2$@ and so on when they have to change places. */
+
+/* The pages of the settings */
+"Overview" = "总览";
+"Agents" = "Agent";
+"Staying Awake" = "保持唤醒";
+"Menu Bar and Alerts" = "菜单栏和提醒";
+"Updates" = "更新";
+"Advanced" = "高级";
+"Language" = "语言";
+"Same as the Mac" = "跟随系统";
+"%ld need attention" = "%ld 项需要处理";
+"Agent Awake Settings" = "Agent Awake 设置";
+
+/* What is going on */
+"Checking…" = "正在检查…";
+"Staying awake" = "正在保持唤醒";
+"Your Mac can sleep" = "Mac 可以睡眠";
+"Your Mac may sleep" = "Mac 可能会睡眠";
+"Nothing keeps it awake right now" = "现在没有东西让它保持唤醒";
+"No agent is working" = "没有 agent 在干活";
+"Agents count only while it is charging" = "只有充电时，agent 才会让它保持唤醒";
+"Turned off" = "已关闭";
+"Agents do not keep your Mac awake" = "Agent 不会让 Mac 保持唤醒";
+"Not set up yet" = "还没设置好";
+"Choose your agents to get started" = "先选择你的 agent";
+"Your agents are not connected" = "Agent 没有连接";
+"1 agent needs your attention" = "1 个 agent 需要你处理";
+"%ld agents need your attention" = "%ld 个 agent 需要你处理";
+"Cannot keep your Mac awake" = "无法让 Mac 保持唤醒";
+"Stopped: battery at %ld%%" = "已停止：电量 %ld%%";
+"Connect the charger to continue" = "接上充电器后继续";
+"Stopped: too hot" = "已停止：温度过高";
+"Continues when your Mac has cooled down" = "Mac 降温后会继续";
+"Awake only with the lid open" = "只有开着盖子才保持唤醒";
+"macOS refused the closed-lid switch" = "macOS 拒绝了合盖开关";
+"Update needed" = "需要更新";
+"The tool is older than the app" = "工具比 app 旧";
+"No answer from agent-awake" = "agent-awake 没有响应";
+"Trying again" = "正在重试";
+"%@ is working" = "%@ 在干活";
+"%ld sessions of %@ are working" = "%2$@ 有 %1$ld 个会话在干活";
+"%ld sessions of %ld agents are working" = "%2$ld 个 agent 的 %1$ld 个会话在干活";
+"%@, and until %@" = "%1$@，另外会保持到 %2$@";
+"%@. %@ needs your OK." = "%1$@，%2$@ 等你确认。";
+"All agents are done. Sleeps in %@" = "Agent 都做完了，%@后睡眠";
+"%@ left" = "还剩 %@";
+"%@ left. Press again to stop." = "还剩 %@，再按一次停止。";
+"%ld sessions" = "%ld 个会话";
+"%@, %@" = "%1$@，%2$@";
+"1 background task" = "1 个后台任务";
+"%ld background tasks" = "%ld 个后台任务";
+"active now" = "刚刚活动";
+"active %ld min ago" = "%ld 分钟前活动";
+"%ld min" = "%ld 分钟";
+"%ld h" = "%ld 小时";
+"%ld h %ld min" = "%ld 小时 %ld 分";
+"under 1 min" = "不到 1 分钟";
+
+/* The panel and the menu */
+"Stay awake for" = "保持唤醒";
+"Until…" = "直到…";
+"Until" = "直到";
+"Start" = "开始";
+"Working agents" = "在干活的 agent";
+"None. This list fills by itself." = "没有。有 agent 干活时会自动出现。";
+"Your Mac sleeps as usual until you turn this on again." = "重新打开之前，Mac 照常睡眠。";
+"Options" = "选项";
+"Keep awake with lid closed" = "合盖也保持唤醒";
+"Only while an agent works or a timer runs" = "只在 agent 干活或计时进行时";
+"Keep display on" = "屏幕常亮";
+"Settings…" = "设置…";
+"Agents…" = "Agent…";
+"Turn Off" = "关闭";
+"Turn On" = "打开";
+"Stay Awake for 1 Hour" = "保持唤醒 1 小时";
+"Stop the Timer" = "停止计时";
+"Quit" = "退出";
+"Set Up Agents…" = "设置 Agent…";
+"Review Agents" = "查看 Agent";
+"Review Agents…" = "查看 Agent…";
+"Update the Tool" = "更新工具";
+"Version %@ is available" = "有新版本 %@";
+
+/* Overview */
+"What kept your Mac awake today" = "今天是什么让 Mac 醒着";
+"%@ in all" = "共 %@";
+"Nothing yet. The day fills in as your agents work." = "还没有记录。Agent 干活后会显示在这里。";
+"Timer" = "计时";
+"This week" = "本周";
+"Slept while an agent worked" = "Agent 干活时睡着过";
+"Never" = "没有";
+"1 time" = "1 次";
+"%ld times" = "%ld 次";
+"%@ %@, for %@" = "%1$@ %2$@，睡了 %3$@";
+": the lid was closed" = "：盖子合上了";
+": you chose Sleep" = "：你选了睡眠";
+": nothing kept it awake" = "：没有东西让它保持唤醒";
+": the battery was almost empty" = "：电池快没电了";
+"Sunday" = "周日";
+"Monday" = "周一";
+"Tuesday" = "周二";
+"Wednesday" = "周三";
+"Thursday" = "周四";
+"Friday" = "周五";
+"Saturday" = "周六";
+"With your settings" = "按现在的设置";
+"You walk away" = "你离开一会儿";
+"Lid closed, no display attached" = "合盖，没接显示器";
+"You unplug the charger" = "拔掉充电器";
+"Battery falls to %ld%%" = "电量降到 %ld%%";
+"The last agent is done" = "Agent 全部做完";
+"Stays awake" = "保持唤醒";
+"Sleeps" = "睡眠";
+"Sleeps in %ld min" = "%ld 分钟后睡眠";
+
+/* Agents */
+"Each one tells Agent Awake when it starts and stops working." = "开始和停止干活时，它们会通知 Agent Awake。";
+"No agent is set up" = "还没有设置 agent";
+"Agent Awake cannot tell when they work." = "Agent Awake 不知道它们什么时候在干活。";
+"Ready" = "就绪";
+"Not set up" = "未设置";
+"Setting up…" = "正在设置…";
+"Removing…" = "正在移除…";
+"An older setup is in the way" = "有一份旧的设置挡着";
+"Its settings file cannot be read" = "读不了它的设置文件";
+"Skips the hooks until you trust them" = "你信任 hook 之前，它会跳过它们";
+"Run %@" = "运行 %@";
+"1 session working" = "1 个会话在干活";
+"%ld sessions working" = "%ld 个会话在干活";
+"Working for %@" = "已干活 %@";
+"%@\ntoday" = "%@\n今天";
+"Replace…" = "替换…";
+"Open Codex" = "打开 Codex";
+"Copy" = "复制";
+"Copied" = "已复制";
+"Show File" = "显示文件";
+"Hide the others" = "收起其他";
+"Show 1 more that is not on this Mac" = "显示另外 1 个这台 Mac 上没有的";
+"Show %ld more that are not on this Mac" = "显示另外 %ld 个这台 Mac 上没有的";
+"Not on this Mac" = "这台 Mac 上没有";
+"Or without this window" = "也可以不用这个窗口";
+"Let an agent do it" = "交给 agent 来装";
+"Copies a prompt. Your agent shows what would change, then installs." = "复制一段提示词。Agent 会先列出改动，再安装。";
+"Copy Prompt" = "复制提示词";
+
+/* Staying Awake */
+"What happens while an agent works or a timer runs." = "Agent 干活或计时进行时会怎样。";
+"While an agent works" = "Agent 干活时";
+"Keep the display on" = "保持屏幕常亮";
+"Otherwise it turns off as usual while the Mac stays awake." = "关闭时，屏幕照常熄灭，Mac 仍然醒着。";
+"Keep awake with the lid closed" = "合盖也保持唤醒";
+"Experimental. Give a closed Mac air: it gets warm." = "实验性功能。合盖后会发热，请保持通风。";
+"When the last agent is done, let the Mac sleep" = "最后一个 agent 做完后，让 Mac 睡眠";
+"Leave a gap if you often send the next task right after." = "如果你常常马上发下一个任务，可以留点间隔。";
+"Sleep delay" = "多久后睡眠";
+"Right away" = "立刻";
+"After 5 min" = "5 分钟后";
+"After 15 min" = "15 分钟后";
+"After 30 min" = "30 分钟后";
+"Battery and heat" = "电量和发热";
+"Let the Mac sleep when the battery is at" = "电量降到多少时让 Mac 睡眠";
+"It goes on when you connect the charger." = "接上充电器后会继续。";
+"Battery limit" = "电量下限";
+"Only stay awake while charging" = "只在充电时保持唤醒";
+"On battery, your Mac sleeps as if no agent worked." = "用电池时照常睡眠，就像没有 agent 在干活。";
+"When macOS reports critical heat, the Mac may always sleep. This cannot be turned off." = "macOS 报告严重过热时，Mac 一定可以睡眠。这一项不能关。";
+
+/* Menu Bar and Alerts */
+"What you see of Agent Awake, and when it speaks up." = "Agent Awake 显示什么，什么时候提醒你。";
+"Menu bar" = "菜单栏";
+"Next to the icon" = "图标旁边显示";
+"Only the icon" = "只有图标";
+"Time left on a timer" = "计时剩余时间";
+"Number of working agents" = "在干活的 agent 数量";
+"Open at login" = "登录时打开";
+"Notifications" = "通知";
+"All agents are done" = "所有 agent 都做完了";
+"So you can come back or close the lid." = "你可以回来看结果，或者合上盖子。";
+"Battery or heat let the Mac sleep" = "因电量或过热让 Mac 睡眠";
+"An agent was still working." = "当时还有 agent 在干活。";
+"An agent stopped reporting" = "有 agent 不再报告";
+"Its hooks were removed, or it waits for your OK." = "它的 hook 被删了，或者在等你确认。";
+"macOS asks for permission the first time you turn one on." = "第一次打开时，macOS 会请求权限。";
+"Keyboard shortcuts" = "快捷键";
+"Show the panel" = "显示面板";
+"Start or stop a one hour timer" = "开始或停止 1 小时计时";
+"Record" = "录制";
+"Press keys…" = "请按键…";
+"None" = "无";
+"Press ⌫ while recording to remove a shortcut." = "录制时按 ⌫ 可以删除快捷键。";
+
+/* Updates */
+"You have %@" = "你现在用的是 %@";
+"Open Download Page" = "打开下载页";
+"Check Now" = "立即检查";
+"Look for new versions once a day" = "每天检查一次新版本";
+"Asks GitHub for the newest version number. Sends nothing about you." = "只向 GitHub 查询最新版本号，不发送你的任何信息。";
+"This build has no Apple signature, so it cannot replace itself. You download the new one." = "这个版本没有 Apple 签名，不能自动替换，需要你自己下载新版。";
+"Installed tool" = "已安装的工具";
+"Your agents still use the older one." = "你的 agent 还在用旧的。";
+"Asking GitHub…" = "正在询问 GitHub…";
+"Not checked yet" = "还没检查过";
+"This is the newest version" = "已是最新版本";
+"No version has been published yet" = "还没有发布过版本";
+"GitHub did not answer. Try again later." = "GitHub 没有响应，请稍后再试。";
+
+/* Advanced */
+"Log" = "日志";
+"What happened and when. No prompts, no commands." = "记录什么时候发生了什么，不含提示词和命令。";
+"Show" = "显示";
+"Start over" = "重新开始";
+"Reset all settings" = "恢复默认设置";
+"Your agents stay set up." = "Agent 的设置会保留。";
+"Reset…" = "恢复…";
+"Remove Agent Awake from this Mac" = "从这台 Mac 移除 Agent Awake";
+"Takes out every hook and the watchdog. Your own hooks stay." = "移除全部 hook 和看门狗，你自己的 hook 会保留。";
+"Remove…" = "移除…";
+
+/* Questions and messages */
+"OK" = "好";
+"Cancel" = "取消";
+"Replace the older setup?" = "替换旧的设置？";
+"Two copies would work against each other. The older hooks are backed up first." = "两份会互相干扰。旧的 hook 会先备份。";
+"Replace" = "替换";
+"The Codex app is not on this Mac" = "这台 Mac 上没有 Codex app";
+"In Terminal, run codex, type /hooks and trust the hooks." = "在终端里运行 codex，输入 /hooks，然后信任这些 hook。";
+"Notifications are not allowed" = "通知没有获得允许";
+"Open System Settings, then Notifications, and allow them for Agent Awake." = "打开“系统设置”里的“通知”，允许 Agent Awake 发通知。";
+"These keys are taken" = "这组按键已被占用";
+"Another shortcut already uses %@. Choose others." = "%@ 已经用在别的快捷键上，请换一组。";
+"Reset all settings?" = "恢复默认设置？";
+"Every setting goes back to what it was at first. Your agents stay set up." = "所有设置都会回到最初的样子。Agent 的设置会保留。";
+"Reset" = "恢复";
+"Remove Agent Awake from this Mac?" = "从这台 Mac 移除 Agent Awake？";
+"This takes out every hook, the watchdog and the settings. Your own hooks stay. Agents will no longer keep your Mac awake." = "全部 hook、看门狗和设置都会移除，你自己的 hook 会保留。Agent 将不再让 Mac 保持唤醒。";
+"Remove" = "移除";
+"Agent Awake is removed" = "Agent Awake 已移除";
+"Quit it and move the app to the Trash to finish." = "退出 app，再把它移到废纸篓就完成了。";
+"Agents will still keep your Mac awake" = "Agent 仍会让 Mac 保持唤醒";
+"Quitting only removes the icon from the menu bar." = "退出只会去掉菜单栏图标。";
+"Turn Off and Quit" = "关闭并退出";
+"macOS did not change the login item" = "macOS 没有更改登录项";
+"macOS waits for your permission" = "macOS 在等你允许";
+"Open System Settings, then General, then Login Items, and allow Agent Awake." = "打开“系统设置”，进入“通用”里的“登录项”，允许 Agent Awake。";
+"agent-awake could not do that" = "agent-awake 没能完成";
+"agent-awake cannot start" = "agent-awake 无法启动";
+"This build of the app has no installer in it." = "这个 app 里没有带安装程序。";
+"It did not answer within %ld seconds." = "%ld 秒内没有响应。";
+"The parts of this app do not fit together. Get it again." = "这个 app 的几个部分版本对不上，请重新获取。";
+
+/* Notifications */
+"Your Mac may sleep again." = "Mac 可以睡眠了。";
+"Your Mac stays awake a while longer." = "Mac 还会再醒一会儿。";
+"The battery is low" = "电量低";
+"Your Mac may sleep, although an agent is still working." = "还有 agent 在干活，但 Mac 可能会睡眠。";
+"Your Mac is too hot" = "Mac 温度过高";
+"It may sleep, although an agent is still working." = "还有 agent 在干活，但它可能会睡眠。";
+"%@ stopped reporting" = "%@ 不再报告";
+"Open Settings, then Agents, to see why." = "打开“设置”里的“Agent”查看原因。";
+
+/* The setup window */
+"Agent Awake Setup" = "设置 Agent Awake";
+"Which agents do you use?" = "你用哪些 agent？";
+"Agent Awake adds a hook to each, so it knows when they work." = "Agent Awake 会给每个 agent 加一个 hook，这样就知道它们什么时候在干活。";
+"Install" = "安装";
+"Installing…" = "正在安装…";
+"Copy a prompt for my agent instead" = "改为复制提示词，交给 agent 安装";
+"Copied. Paste it into your agent" = "已复制，粘贴给你的 agent";
+"Replace the Older Setup…" = "替换旧的设置…";
+"One step in %@" = "还要在 %@ 里做一步";
+"Open %@" = "打开 %@";
+"Copy the Command" = "复制命令";
+"Do this later" = "以后再做";
+"You are all set" = "全部设置好了";
+"Your Mac stays awake while an agent works." = "Agent 干活时，Mac 会保持唤醒。";
+"Done" = "完成";
+"Step %ld of 3" = "第 %ld 步，共 3 步";
+
+/* Steps the command line tool asks for */
+"Codex skips new hooks until you trust them. Open Settings, then Hooks." = "你信任新的 hook 之前，Codex 会跳过它们。打开它的 Settings，再进入 Hooks。";
+"Hermes loads a plugin once you enable it. Run this in Terminal:" = "启用插件后，Hermes 才会加载它。在终端里运行：";
+"OpenClaw asks you before a plugin may see when a turn ends. Run this in Terminal:" = "插件要知道一轮何时结束，OpenClaw 会先征求你同意。在终端里运行：";
+"Add the plugin to the profile you use. Run this in Terminal:" = "把插件加到你使用的 profile。在终端里运行：";

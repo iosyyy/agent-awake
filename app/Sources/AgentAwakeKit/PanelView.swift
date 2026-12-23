@@ -20,18 +20,18 @@ public struct PanelView: View {
                 Button(step.title) { model.take(step) }.buttonStyle(FillButton(.main, wide: true)).padding(.bottom, 14)
             }
             if state.enabled {
-                heading("Stay awake for")
+                heading(tr("Stay awake for"))
                 chips
                 if model.choosingTime {
                     TimePicker(model: model) { model.startUntilChosenTime() }.padding(.top, 8)
                 }
                 if let text = state.timerText { note(text).padding(.top, 8) }
-                heading("Working agents").padding(.top, 14)
+                heading(tr("Working agents")).padding(.top, 14)
                 agents
             } else {
-                note("Your Mac sleeps as usual until you turn this on again.")
+                note(tr("Your Mac sleeps as usual until you turn this on again."))
             }
-            heading("Options").padding(.top, 14)
+            heading(tr("Options")).padding(.top, 14)
             options
             footer
         }
@@ -64,9 +64,9 @@ public struct PanelView: View {
 
     private func newVersion(_ version: String) -> some View {
         HStack(spacing: 8) {
-            Text("Version \(version) is available")
+            Text(tr("Version %@ is available", version))
             Spacer()
-            Button("Show") { model.show(.updates) }.buttonStyle(LinkButton())
+            Button(tr("Show")) { model.show(.updates) }.buttonStyle(LinkButton())
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -102,7 +102,7 @@ public struct PanelView: View {
 
     @ViewBuilder private var agents: some View {
         if state.agents.isEmpty {
-            Text("None. This list fills by itself.").foregroundColor(palette.muted).frame(height: Self.line)
+            Text(tr("None. This list fills by itself.")).foregroundColor(palette.muted).frame(height: Self.line)
         } else if state.agents.count > Self.visibleAgents {
             ScrollView { agentRows }.frame(height: CGFloat(Self.visibleAgents) * (2 * Self.line + 10) + 20)
         } else {
@@ -129,10 +129,10 @@ public struct PanelView: View {
     }
 
     @ViewBuilder private var options: some View {
-        option("Keep awake with lid closed", state.lidCovered) { model.setClosedLid($0) }
+        option(tr("Keep awake with lid closed"), state.lidCovered) { model.setClosedLid($0) }
             .disabled(!state.ready)
-            .help("Only while an agent works or a timer runs")
-        option("Keep display on", state.keepDisplayOn) { model.setKeepDisplayOn($0) }
+            .help(tr("Only while an agent works or a timer runs"))
+        option(tr("Keep display on"), state.keepDisplayOn) { model.setKeepDisplayOn($0) }
             .disabled(!state.ready)
     }
 
@@ -152,13 +152,13 @@ public struct PanelView: View {
                 Button { model.show(.overview) } label: {
                     HStack(spacing: 7) {
                         Gear()
-                        Text("Settings…")
+                        Text(tr("Settings…"))
                         Text("⌘,").foregroundColor(palette.faint).accessibilityHidden(true)
                     }
                 }
                 .keyboardShortcut(",")
                 Spacer()
-                Button("Quit") { model.quit() }
+                Button(tr("Quit")) { model.quit() }
             }
             .buttonStyle(FooterButton())
             .padding(.horizontal, -6)

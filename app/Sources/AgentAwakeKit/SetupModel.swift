@@ -66,7 +66,7 @@ public final class SetupModel: ObservableObject {
             watchForTheStep()
         case .failure(let error):
             state.step = .choose
-            Model.alert("agent-awake could not do that", Self.reason(error))
+            Model.alert(tr("agent-awake could not do that"), Self.reason(error))
         }
         finished()
     }
@@ -130,7 +130,7 @@ public final class SetupModel: ObservableObject {
                 switch result {
                 case .success(let report): use(report)
                 case .failure(let error) where self.state.rows.isEmpty:
-                    Model.alert("agent-awake cannot start", Self.reason(error))
+                    Model.alert(tr("agent-awake cannot start"), Self.reason(error))
                 case .failure: break  // the next look may work
                 }
             }
@@ -138,7 +138,7 @@ public final class SetupModel: ObservableObject {
     }
 
     private nonisolated static func reason(_ error: Error) -> String {
-        if error is Tool.OtherVersion { return "The parts of this app do not fit together. Get it again." }
+        if error is Tool.OtherVersion { return tr("The parts of this app do not fit together. Get it again.") }
         return (error as? Tool.Failure)?.message ?? error.localizedDescription
     }
 }
