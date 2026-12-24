@@ -69,7 +69,8 @@ dangers in the table above shape it ([`lid_guard.py`](../agent_awake/lid_guard.p
 - The watchdog writes the file every other second, and only while the lid is shut and a session wants it. The script lets
   go when the file is gone or older than 30 seconds, so a crash of agent-awake ends it.
 - The kernel's low-battery and overheating sleep is blocked, too, so the script checks both itself and lets go at 5% on
-  battery and at critical heat. agent-awake's own limits come first.
+  battery and at critical heat. What it cannot read or understand counts as bad, too. agent-awake's own limits come
+  first.
 - A mark in `/var/db` is written before the setting goes on. launchd starts the script when the Mac starts and again when it
   fails; finding the mark without a fresh request, it turns the setting off.
 - If somebody else has disabled sleep already, the script leaves that alone.

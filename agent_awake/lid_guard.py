@@ -7,8 +7,9 @@ as root when, and only when, the file REQUEST below was just written. We write i
 shut and the session wants it.
 
 The setting blocks every kind of sleep, survives crashes and may survive a restart. So the script turns it off by
-itself when the request is gone or old, at a nearly empty battery, at critical heat, when it is stopped, and when the
-Mac starts. It reads nothing but the age of the request: no program of the user can make it do anything else."""
+itself when the request is gone or old, at a nearly empty battery, at critical heat, when it cannot read either of
+them, when it is stopped, and when the Mac starts. It reads nothing else of the user than the age of the request: no
+program of the user can make it do anything else."""
 
 from __future__ import annotations
 
@@ -41,15 +42,18 @@ TOO_HOT=3     # com.apple.system.thermalpressurelevel
 
 say() { logger -t agent-awake-lid-guard "$1"; }
 
+# While sleep is off, macOS cannot protect the Mac by itself. So what cannot be read counts as bad.
 power_is_fine() {
-  charge=$(pmset -g batt)
+  charge=$(pmset -g batt) || return 1
   case $charge in
-  *"'Battery Power'"*)
+  *"'AC Power'"*) ;;
+  *"'Battery Power'"* | *"'UPS Power'"*)
     percent=$(printf '%s' "$charge" | sed -n 's/.*[^0-9]\\([0-9][0-9]*\\)%.*/\\1/p' | head -1)
-    [ "${percent:-0}" -gt "$LOW" ] || return 1 ;;
+    [ -n "$percent" ] && [ "$percent" -gt "$LOW" ] || return 1 ;;
+  *) return 1 ;;
   esac
   heat=$(notifyutil -g com.apple.system.thermalpressurelevel | sed -n 's/.* \\([0-9][0-9]*\\)$/\\1/p')
-  [ "${heat:-0}" -lt "$TOO_HOT" ]
+  [ -n "$heat" ] && [ "$heat" -lt "$TOO_HOT" ]
 }
 
 requested() {

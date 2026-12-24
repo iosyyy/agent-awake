@@ -30,15 +30,19 @@ class TestScript(TempHome):
         self.fake = self.root / "root"
         self.fake.mkdir()
         self.program("pmset", PMSET)
-        self.program("notifyutil", '#!/bin/sh\necho "com.apple.system.thermalpressurelevel $(cat "$FAKE/heat")"\n')
         self.program("logger", "#!/bin/sh\n")
         self.program("sleep", "#!/bin/sh\nexec /bin/sleep 0.05\n")
         self.set("disabled", "0")
-        self.set("heat", "0")
-        self.set("batt", "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged")
+        self.readings()
         text = lid_guard.script_text().replace("PATH=/usr/bin", f"PATH={self.fake}:/usr/bin")
         self.script = self.root / "script"
         self.script.write_text(text)
+
+    def readings(self):
+        """All is well."""
+        self.program("notifyutil", '#!/bin/sh\necho "com.apple.system.thermalpressurelevel $(cat "$FAKE/heat")"\n')
+        self.set("heat", "0")
+        self.set("batt", "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged")
 
     def program(self, name, text):
         (self.fake / name).write_text(text)
@@ -137,6 +141,40 @@ class TestScript(TempHome):
                 self.set(name, bad)
                 self.ends_released(process)
                 self.set(name, good)
+
+    def test_a_reading_it_cannot_understand_counts_as_bad(self):
+        """The script has turned off the kernel's own protection, so it must not go on without knowing."""
+        self.request()
+        failing = "#!/bin/sh\nexit 1\n"
+        battery = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1234567)\t{}; discharging"
+        unknown = {
+            "heat: the command fails": lambda: self.program("notifyutil", failing),
+            "heat: nothing": lambda: self.set("heat", ""),
+            "heat: no number": lambda: self.set("heat", "nominal"),
+            "power: the command fails": lambda: (self.fake / "batt").unlink(),
+            "power: nothing": lambda: self.set("batt", ""),
+            "power: another source": lambda: self.set("batt", "Now drawing from 'Something New'\n 80%"),
+            "power: no percentage": lambda: self.set("batt", battery.format("(no estimate)")),
+        }
+        for name, spoil in unknown.items():
+            with self.subTest(name, when="at the start"):
+                self.readings()
+                spoil()
+                (self.fake / "calls").unlink(missing_ok=True)
+                self.ends_released(self.start())
+                self.assertFalse((self.fake / "calls").exists())
+            with self.subTest(name, when="while it holds"):
+                self.readings()
+                process = self.holding()
+                spoil()
+                self.ends_released(process)
+
+    def test_a_ups_counts_as_a_battery(self):
+        self.request()
+        self.set("batt", "Now drawing from 'UPS Power'\n -InternalBattery-0 (id=1)\t80%; discharging")
+        process = self.holding()
+        self.set("batt", "Now drawing from 'UPS Power'\n -InternalBattery-0 (id=1)\t4%; discharging")
+        self.ends_released(process)
 
     def test_when_it_cannot_let_go_launchd_has_to_start_it_again(self):
         self.request()
