@@ -42,7 +42,7 @@ public struct Tool: Sendable {
     @discardableResult
     public func setUp(_ arguments: [String]) throws -> Data {
         guard let bundled else { throw Failure(message: tr("This build of the app has no installer in it.")) }
-        return try run(bundled, arguments, 120)
+        return try run(bundled, arguments, 200)  // `uninstall` may wait 170 for a password
     }
 
     private func run(_ program: URL, _ arguments: [String], _ timeout: TimeInterval) throws -> Data {

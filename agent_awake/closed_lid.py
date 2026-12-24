@@ -5,7 +5,8 @@ only after it is off. Whoever finds the marker without a reason to stay awake tu
 the watchdog (launchd starts it again when it dies) or `uninstall`. A restart of the Mac clears the switch too.
 
 macOS's power daemon writes the same switch: it clears it a few seconds after the lid was opened, and when
-an external display is unplugged. So while it is wanted, the watchdog sets it again every other second.
+an external display comes or goes. So while it is wanted, the watchdog sets it again every other second. With
+the lid shut the Mac falls asleep before that; only the optional lid guard (lid_guard.py) prevents it.
 
 macOS uses the switch for a closed Mac with an external display, too. Turning it off there would put the
 Mac to sleep under the user's hands, so with an external display connected it is left alone, and one of
@@ -16,7 +17,7 @@ from __future__ import annotations
 import json
 import os
 
-from . import clock, lid, paths
+from . import clock, lid, lid_guard, paths
 from .log import log
 
 CHECK_SECONDS = 50  # how often a pass sets the switch again; the watchdog does it far more often
@@ -80,18 +81,53 @@ def turn_off(boot: str, even_docked: bool) -> bool:
     return True
 
 
+def ask_guard(docked: bool | None) -> None:
+    """Before the lid is shut, too, when a display could be unplugged right afterwards."""
+    closed = lid.lid_closed()
+    if closed or (closed is False and docked):  # None: a Mac without a lid
+        lid_guard.ask(True)
+    else:
+        lid_guard.run_out()
+
+
+def settle(state) -> None:
+    """Nobody works any more, and the guard was still holding. The kernel decides about a closed Mac only when the lid,
+    the display or the switch changes, so a lid shut before the guard let go would leave it awake. Once the guard has
+    let go, switch on and off to make it decide again."""
+    if lid_guard.holds():
+        return
+    if lid.lid_closed():
+        docked = lid.external_display_online()
+        if docked is None:
+            return  # not known just now; the watchdog asks again
+        if not docked:
+            log("closed without work: letting macOS decide about sleep again")
+            turn_on(state.boot)
+            turn_off(state.boot, even_docked=False)
+    state.lid_unsettled = False
+
+
 def align(state, wanted: bool) -> None:
     """Bring the switch in line. `state` is the engine's; called with the session lock held."""
     state.lid_wanted = wanted
     if not wanted:
         state.lid_checked_at, state.lid_problem = -1e18, ""
+        state.lid_unsettled = state.lid_unsettled or lid_guard.holds()
+        lid_guard.ask(False)
+        if lid.lid_closed():
+            lid_guard.wait_until_released()  # first: it goes to sleep when the switch goes off, or not at all
         turn_off(state.boot, even_docked=False)
         return
+    state.lid_unsettled = False
+    if lid.lid_closed():
+        lid_guard.ask(True)
     now = clock.mono()
     if now - state.lid_checked_at < CHECK_SECONDS:
         return
     state.lid_checked_at = now
-    if lid.external_display_online():
+    docked = lid.external_display_online()
+    ask_guard(docked)
+    if docked:
         state.lid_problem = ""
         return
     problem = turn_on(state.boot)

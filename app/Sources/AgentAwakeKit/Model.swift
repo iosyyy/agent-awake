@@ -35,6 +35,7 @@ public final class Model: ObservableObject {
     private var answered: Report?  // what the tool said last; `report` is that with the pending changes on top
     private var pending: [Change] = []
     private var changes = 0
+    @Published public private(set) var askingForPassword = false
     var explain: (String, String) -> Void = { Model.alert($0, $1) }
     private var lastReport: Report?  // the one before, to notice what changed
     private var ticker: Foundation.Timer?
@@ -349,6 +350,33 @@ public final class Model: ObservableObject {
 
     public func setClosedLid(_ on: Bool) {
         set("closed_lid", "\(on)") { $0.settings.closedLid = on }
+    }
+
+    /// macOS asks for an administrator's password in its own window. Closing that is not a failure.
+    /// Not in line with the other commands: they need not wait until somebody has typed it.
+    public func setLidGuard(_ on: Bool) {
+        guard let tool, !askingForPassword else { return }
+        askingForPassword = true
+        let why =
+            on
+            ? tr("Agent Awake wants to keep your closed Mac awake when a display is plugged in or out.")
+            : tr("Agent Awake wants to take back this permission.")
+        Task.detached(priority: .userInitiated) {
+            var problem: String?
+            do {
+                try tool.run(["lid-guard", on ? "allow" : "remove", "--prompt", why], timeout: 180)
+            } catch {
+                problem = (error as? Tool.Failure)?.message ?? error.localizedDescription
+            }
+            await self.passwordAsked(problem)
+        }
+    }
+
+    private func passwordAsked(_ problem: String?) {
+        askingForPassword = false
+        refresh()
+        guard let problem, !problem.contains("cancelled") else { return }
+        Task { explain(tr("agent-awake could not do that"), problem) }
     }
 
     public func setWaitMinutes(_ minutes: Int) {

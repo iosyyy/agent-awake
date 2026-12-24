@@ -76,8 +76,36 @@ def power_properties() -> dict[str, bool]:
 
 
 def lid_closed() -> bool | None:
-    """None on a Mac without a lid."""
-    return power_properties().get("AppleClamshellState")
+    """None on a Mac without a lid. Asked every other second, so without starting a program."""
+    try:
+        iokit = ctypes.CDLL("/System/Library/Frameworks/IOKit.framework/IOKit")
+        cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        iokit.IORegistryEntryFromPath.restype = ctypes.c_uint32
+        iokit.IORegistryEntryFromPath.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+        iokit.IORegistryEntryCreateCFProperty.restype = ctypes.c_void_p
+        iokit.IORegistryEntryCreateCFProperty.argtypes = [
+            ctypes.c_uint32,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_uint32,
+        ]
+        iokit.IOObjectRelease.argtypes = [ctypes.c_uint32]
+        cf.CFStringCreateWithCString.restype = ctypes.c_void_p
+        cf.CFStringCreateWithCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
+        cf.CFBooleanGetValue.restype = ctypes.c_ubyte
+        cf.CFBooleanGetValue.argtypes = cf.CFRelease.argtypes = [ctypes.c_void_p]
+    except (OSError, AttributeError):
+        return None
+    root = iokit.IORegistryEntryFromPath(0, b"IOPower:/IOPowerConnection/IOPMrootDomain")
+    if not root:
+        return power_properties().get("AppleClamshellState")
+    name = cf.CFStringCreateWithCString(None, b"AppleClamshellState", 0x08000100)
+    value = iokit.IORegistryEntryCreateCFProperty(root, name, None, 0)
+    closed = bool(cf.CFBooleanGetValue(value)) if value else None
+    for ref in filter(None, (name, value)):
+        cf.CFRelease(ref)
+    iokit.IOObjectRelease(root)
+    return closed
 
 
 def external_display_online() -> bool | None:

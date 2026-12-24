@@ -53,6 +53,8 @@ public struct Report: Decodable, Equatable, Sendable {
     public var problem: String?
     public var sessionRemaining: Int?
     public var closedLidProblem: String
+    /// "yes", "no" or "broken": did an administrator allow the lid guard? Nil with an older tool.
+    public var lidGuard: String?
     public var settings: Settings
     public var waitRemaining: Int?
     public var heldBack: String

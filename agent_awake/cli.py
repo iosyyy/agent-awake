@@ -20,6 +20,7 @@ from . import (
     hooks,
     leases,
     lid,
+    lid_guard,
     paths,
     power,
     procs,
@@ -75,6 +76,10 @@ def build_parser() -> argparse.ArgumentParser:
     audit = sub.add_parser("audit", help="did the Mac sleep right after agent-awake changed a session?")
     audit.add_argument("--since", help='"YYYY-MM-DD HH:MM:SS" (default: today)')
 
+    guard = sub.add_parser("lid-guard", help="stay awake when a display comes or goes while the lid is shut (root)")
+    guard.add_argument("action", nargs="?", choices=("show", "allow", "remove"), default="show")
+    guard.add_argument("--prompt", default="", help="the text in macOS's password window")
+
     sub.add_parser("sweep", help="one clean-up pass, as the watchdog does it")
     sub.add_parser("watch", help="the watchdog loop (started by launchd)")
     hook = sub.add_parser("hook", help="called by the agents; payload on stdin")
@@ -99,6 +104,7 @@ def status_report() -> dict:
         "version": __version__,
         "home": str(paths.home()),
         "closed_lid_problem": state.lid_problem if settings.closed_lid else "",
+        "lid_guard": lid_guard.installed(),
         "settings": asdict(settings),
         "wait_remaining": int(state.wait_until - now) if state.wait_until else None,
         "problem": state.problem or None,
@@ -229,6 +235,8 @@ def print_status(as_json: bool) -> int:
     if not report["settings"]["enabled"]:
         print("OFF:         agents do not keep the Mac awake; turn it on with: agent-awake config enabled true")
     print(f"closed lid:  {lid}")
+    if report["lid_guard"] != "no":
+        print(f"lid guard:   {GUARD[report['lid_guard']]}{', holds now' if lid_guard.holds() else ''}")
     print(f"display:     {'kept on' if report['settings']['keep_display_on'] else 'may turn off'}")
     for problem in filter(None, (report["problem"], report["closed_lid_problem"])):
         print(f"PROBLEM:     {problem}")
@@ -254,6 +262,34 @@ def print_status(as_json: bool) -> int:
         state = "working" if lease["live"] else "stale"
         state = f"WAITS FOR YOUR {lease['waiting'].upper()}," if lease["live"] and lease["waiting"] else state
         print(f"agent:       {name} pid={lease['pid']} {state}, active {lease['idle_seconds']} s ago{extra}")
+    return 0
+
+
+GUARD = {
+    "yes": "allowed",
+    "no": "not allowed; to change that, run: agent-awake lid-guard allow",
+    "broken": "allowed, but it does not run or is from another version; run: agent-awake lid-guard allow",
+}
+
+
+def change_guard(action: str, prompt: str) -> int:
+    if action == "show":
+        print(f"lid guard: {GUARD[lid_guard.installed()]}")
+        print(f"\nThis is what an administrator allows. {lid_guard.PLIST}:\n\n{lid_guard.plist_text()}")
+        print(f"{lid_guard.SCRIPT}, which runs as root:\n\n{lid_guard.script_text()}")
+        return 0
+    refusal = why_not_closed_lid() if action == "allow" else None
+    if action == "allow" and not config.load().closed_lid:
+        refusal = refusal or "it does nothing without closed_lid; first run: agent-awake config closed_lid true"
+    if refusal:
+        print(f"agent-awake: {refusal}", file=sys.stderr)
+        return 1
+    try:
+        (lid_guard.allow if action == "allow" else lid_guard.remove)(prompt)
+    except lid_guard.GuardError as exc:
+        print(f"agent-awake: {exc}", file=sys.stderr)
+        return 1
+    print(f"lid guard: {GUARD[lid_guard.installed()]}")
     return 0
 
 
@@ -332,6 +368,8 @@ def main(argv: list[str]) -> int:
         return print_history(args.json)
     if args.cmd == "config":
         return change_config(args.key, args.value)
+    if args.cmd == "lid-guard":
+        return change_guard(args.action, args.prompt)
     if args.cmd == "timer":
         return change_timer(args.length)
     if args.cmd == "audit":

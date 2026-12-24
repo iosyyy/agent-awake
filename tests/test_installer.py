@@ -8,7 +8,7 @@ import plistlib
 import subprocess
 from unittest import mock
 
-from agent_awake import clock, closed_lid, config, engine, hookfiles, installer, lid, paths
+from agent_awake import clock, closed_lid, config, engine, hookfiles, installer, lid, lid_guard, paths
 from agent_awake.agents import CLAUDE_EVENTS, CODEX_EVENTS
 
 from .support import TempHome
@@ -436,6 +436,16 @@ class TestUninstall(InstallerCase):
             self.install(["claude"])
         self.uninstall()  # without the variable
         self.assertEqual((moved / "settings.json").read_text(), '{"a": 1}')
+
+    def test_only_our_own_lid_guard_is_removed(self):
+        for ours in (False, True):
+            with self.subTest(ours=ours):
+                self.install()
+                with mock.patch.object(lid_guard, "ours", lambda ours=ours: ours):
+                    with mock.patch.object(lid_guard, "remove") as remove:
+                        self.assertEqual("lid guard" in self.uninstall(dry_run=True), ours)
+                        self.uninstall()
+                self.assertEqual(remove.called, ours)
 
     def test_uninstall_without_install_changes_nothing(self):
         before = self.tree()

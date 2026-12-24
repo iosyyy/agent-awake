@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 from pathlib import Path
 from unittest import mock
 
@@ -35,6 +36,7 @@ from agent_awake import (  # noqa: E402
     installer,
     leases,
     lid,
+    lid_guard,
     power,
     procs,
     watchdog,
@@ -55,6 +57,7 @@ class Mac:
     - docking and undocking: macOS sets and clears the closed-lid switch itself
     - lid opened: macOS sets the switch, and clears it a few seconds later, whoever else wanted it
     - switch cleared by a program while the lid is shut: sleeps at once, docked or not
+    - `pmset disablesleep`, which the lid guard uses: no sleep at all, not even with an empty battery
     - asleep, no program runs, but time passes"""
 
     def __init__(self, root: Path):
@@ -64,6 +67,9 @@ class Mac:
         self.battery = self.battery_when_asleep = 100.0
         self.drain, self.heat = 0.0, 0  # drain: percent per minute without the charger
         self.kernel_refuses = False
+        self.guard_script = self.root / "lid-guard"  # there = an administrator allowed it
+        self.guard_runs, self.no_sleep, self.asked_at = True, False, -math.inf
+        self.guard_slow, self.guard_due = 0, None  # seconds from the request until the script has started
         self.clears_switch_at = math.inf
         self.touched = self.now  # when somebody last used the keyboard
         self.programs: dict[int, tuple[procs.Proc, float, list[str]]] = {}  # pid -> process, end, command
@@ -85,6 +91,14 @@ class Mac:
             self.programs.pop(pid, None)
             return True
 
+        ask = lid_guard.ask
+
+        def asked(wanted):
+            ask(wanted)
+            if wanted and lid_guard.request().exists():
+                self.asked_at = self.now
+                os.utime(lid_guard.request(), (self.wall(), self.wall()))
+
         level = {"HOME": str(self.root), "AGENT_AWAKE_HOME": str(self.root / "state")}
         yield mock.patch.dict(os.environ, level)
         for target, name, fake in (
@@ -104,6 +118,13 @@ class Mac:
             (lid, "stay_awake_when_closed", self.set_switch),
             (lid, "lid_closed", lambda: self.shut),
             (lid, "can_connect", lambda: True),
+            (lid_guard, "SCRIPT", self.guard_script),
+            (lid_guard, "PLIST", self.root / "lid-guard.plist"),
+            (lid_guard, "ask", asked),
+            (lid_guard, "time", types.SimpleNamespace(time=self.wall)),
+            (lid_guard, "holds", lambda: self.no_sleep),
+            (lid_guard, "wait_until_released", self.guard),
+            (lid_guard, "_as_admin", lambda command, prompt: self.guard_script.unlink()),
             (lid, "external_display_online", lambda: self.display),
             (installer, "launchd_loaded", lambda: self.watchdog_runs),
             (os, "posix_spawn", self.hold),
@@ -140,8 +161,25 @@ class Mac:
             raise lid.LidError("the kernel refused the closed-lid switch (0xe00002c1)")
         if on != self.switch:
             self.note(f"closed-lid switch {'on' if on else 'off'}")
+        went_off = self.switch and not on
         self.switch = on
-        self.maybe_sleep("" if on or not self.shut else "the switch went off with the lid shut")
+        if went_off:
+            self.look_at_lid()
+
+    def guard(self) -> None:
+        """What the script in lid_guard.py does as root. The script itself is run in tests/test_lid_guard.py."""
+        if not self.guard_runs or not self.guard_script.exists():
+            return
+        fresh = lid_guard.request().exists() and self.now - self.asked_at <= 30
+        if not fresh:
+            self.guard_due = None
+        elif self.guard_due is None:
+            self.guard_due = self.now + self.guard_slow
+        started = self.guard_due is not None and self.now >= self.guard_due
+        on = fresh and started and (self.charger or self.battery > 5) and self.heat < 3
+        if on != self.no_sleep:
+            self.note(f"lid guard: {'no sleep' if on else 'sleep allowed'}")
+        self.no_sleep = on
 
     # -- what the kernel does
 
@@ -159,17 +197,24 @@ class Mac:
         return self.display and self.charger
 
     def reason_to_sleep(self) -> str:
-        if self.shut and not self.switch and not self.docked():
-            return "the lid is shut"
         if not self.charger and self.battery <= 2:
             return "the battery is empty"
         if not self.holders() and self.now - self.touched >= IDLE_SLEEP:
             return "nobody is using it"
         return ""
 
+    def lid_forbids_waking(self) -> bool:
+        return self.shut and not self.switch and not self.docked()
+
+    def look_at_lid(self) -> None:
+        """The kernel does this only when the lid, the display or the switch changes. If sleep is blocked in that
+        moment, it does not look again when the block ends."""
+        if self.lid_forbids_waking():
+            self.maybe_sleep("the lid is shut")
+
     def maybe_sleep(self, reason: str = "") -> None:
         reason = reason or self.reason_to_sleep()
-        if reason and not self.asleep:
+        if reason and not self.asleep and not self.no_sleep:
             self.asleep = True
             self.note(f"asleep: {reason}")
             why = "Clamshell Sleep" if self.shut else "Low Power Sleep" if "battery" in reason else "Idle Sleep"
@@ -211,7 +256,7 @@ class Mac:
     def shut_lid(self) -> None:
         self.shut = True
         self.note("lid shut")
-        self.maybe_sleep()
+        self.look_at_lid()
 
     def open_lid(self) -> None:
         self.shut = False
@@ -221,7 +266,7 @@ class Mac:
 
     def wake(self) -> None:
         self.touched = self.now
-        if self.asleep and not (self.shut and self.reason_to_sleep()):
+        if self.asleep and not self.lid_forbids_waking():
             self.asleep = False
             self.note("awake again")
 
@@ -237,6 +282,9 @@ class Mac:
         self.note(f"display {'connected' if self.display else 'gone'}, charger {'in' if self.charger else 'out'}")
         if self.docked() != before:
             self.switch = self.docked()  # macOS does this, not agent-awake
+            if self.shut:  # and for a moment it is off, also when a display arrives
+                self.maybe_sleep("a display came or went with the lid shut")
+        self.look_at_lid()
         self.maybe_sleep()
 
     def restart(self) -> None:
@@ -269,12 +317,15 @@ class Mac:
         if self.now >= self.clears_switch_at:
             self.clears_switch_at = math.inf
             self.switch = self.docked()
+            self.look_at_lid()
         self._agents_work()
         if self.watchdog_runs and self.now % watchdog.LID_SECONDS < 1:
             engine.keep_lid_switch()
         if self.watchdog_runs and self.now >= self.next_pass:
             watchdog.one_pass()
             self.next_pass = self.now + max(1.0, watchdog.next_sweep(leases.read_leases(), self.now))
+        if self.now % 2 < 1:
+            self.guard()
         self.maybe_sleep()
 
     def run(self, seconds: float) -> None:
@@ -617,7 +668,7 @@ def docked_later(mac):
 
 
 def undocked_while_shut(mac):
-    """KNOWN LIMIT: undocked with the lid shut while an agent works: the Mac sleeps in that moment"""
+    """KNOWN LIMIT without the lid guard: undocked with the lid shut: the Mac sleeps in that moment"""
     mac.command("config", "closed_lid", "true")
     mac.connect(display=True)
     mac.agent_starts("a")
@@ -632,6 +683,151 @@ def undocked_while_shut(mac):
     mac.shut_lid()
     mac.run(HOUR)
     awake(mac, "after the lid was opened once")
+
+
+def guarded(mac, display=False):
+    mac.command("config", "closed_lid", "true")
+    mac.guard_script.touch()
+    mac.connect(display=display)
+    mac.agent_starts("a")
+    mac.shut_lid()
+    mac.run(MINUTE)
+
+
+def guard_undocked_while_shut(mac):
+    """Lid guard: display and charger out and in again with the lid shut: awake; asleep when the agent is done"""
+    guarded(mac, display=True)
+    for display in (False, True, False):
+        mac.connect(display=display, charger=display)
+        awake(mac, "in that moment")
+        mac.run(HOUR)
+        awake(mac, "afterwards")
+    mac.agent_finishes("a")
+    mac.run(10)
+    lets_go(mac, "when nobody works")
+
+
+def guard_cable_pulled_at_once(mac):
+    """Lid guard: lid shut and the display unplugged a second later, and the script takes 25 s to start: awake"""
+    mac.command("config", "closed_lid", "true")
+    mac.guard_script.touch()
+    mac.guard_slow = 25
+    mac.connect(display=True)
+    mac.agent_starts("a")
+    mac.run(5 * MINUTE)
+    mac.shut_lid()
+    mac.run(1)
+    mac.connect(display=False, charger=False)
+    awake(mac, "in that moment")
+    mac.run(HOUR)
+    awake(mac, "afterwards")
+
+
+def guard_undocked_then_shut(mac):
+    """Lid guard: the display unplugged first, and the lid shut a second later: awake"""
+    mac.command("config", "closed_lid", "true")
+    mac.guard_script.touch()
+    mac.guard_slow = 25
+    mac.connect(display=True)
+    mac.agent_starts("a")
+    mac.run(5 * MINUTE)
+    mac.connect(display=False)
+    mac.run(10)
+    mac.shut_lid()
+    mac.run(HOUR)
+    awake(mac, "afterwards")
+
+
+def guard_shut_as_the_work_ends(mac):
+    """Lid guard: the work ends, and the display is unplugged and the lid shut before the guard has let go: asleep"""
+    mac.command("config", "closed_lid", "true")
+    mac.guard_script.touch()
+    mac.connect(display=True)
+    mac.agent_starts("a")
+    mac.run(5 * MINUTE)
+    mac.agent_finishes("a")
+    mac.connect(display=False, charger=False)
+    mac.shut_lid()
+    expect("the guard should still hold", mac.no_sleep)
+    mac.run(10)
+    lets_go(mac, "soon after")
+
+
+def guard_undocked_and_shut_as_the_work_ends(mac):
+    """Lid guard: unplugged first, then the work ends and the lid is shut in the same moment: asleep"""
+    mac.command("config", "closed_lid", "true")
+    mac.guard_script.touch()
+    mac.connect(display=True)
+    mac.agent_starts("a")
+    mac.run(5 * MINUTE)
+    mac.connect(display=False)
+    mac.run(10)
+    mac.agent_finishes("a")
+    mac.shut_lid()
+    expect("the guard should still hold", mac.no_sleep)
+    mac.run(10)
+    lets_go(mac, "soon after")
+
+
+def guard_not_with_only_the_lid_open(mac):
+    """Lid guard: with the lid open and no display sleep stays possible, and soon again after either"""
+    mac.command("config", "closed_lid", "true")
+    mac.guard_script.touch()
+    mac.agent_starts("a")
+    mac.run(HOUR)
+    expect("nothing should be blocked with the lid open", not mac.no_sleep)
+    mac.shut_lid()
+    mac.run(5)
+    expect("sleep should be blocked with the lid shut", mac.no_sleep)
+    mac.open_lid()
+    mac.run(40)
+    expect("nothing should be blocked any more", not mac.no_sleep)
+    mac.connect(display=True)
+    mac.run(MINUTE)
+    expect("sleep should be blocked with a display", mac.no_sleep)
+    mac.connect(display=False)
+    mac.run(40)
+    expect("nothing should be blocked any more", not mac.no_sleep)
+    mac.connect(display=True)
+    mac.run(MINUTE)
+    mac.agent_finishes("a")
+    mac.run(5)
+    expect("nothing should be blocked when nobody works", not mac.no_sleep)
+
+
+def guard_watchdog_gone(mac):
+    """Lid guard: agent and watchdog die for good: sleep is allowed again within half a minute"""
+    guarded(mac)
+    mac.agent_crashes("a")
+    mac.watchdog_runs = False
+    mac.run(35)
+    expect("nothing should be blocked any more", not mac.no_sleep)
+
+
+def guard_heat(mac):
+    """Lid guard: critical heat still lets the Mac sleep"""
+    guarded(mac)
+    mac.heat = 3
+    mac.run(MINUTE + 5)
+    lets_go(mac, "when too hot")
+
+
+def guard_battery(mac):
+    """Lid guard: on battery it stops at 10%, too"""
+    guarded(mac)
+    mac.drain = 1
+    mac.connect(charger=False)
+    mac.run(3 * HOUR)
+    lets_go(mac, "at a low battery")
+    expect(f"should have stopped near 10%, not at {mac.battery_when_asleep:.0f}%", mac.battery_when_asleep >= 8)
+
+
+def guard_setting_turned_off(mac):
+    """Lid guard: the setting is turned off with the lid shut and docked: nothing is blocked any more"""
+    guarded(mac, display=True)
+    mac.command("config", "closed_lid", "false")
+    mac.run(5)
+    expect("nothing should be blocked any more", not mac.no_sleep)
 
 
 def charger_unplugged(mac):
@@ -723,6 +919,16 @@ LID = (
     restart,
     kernel_refuses,
     no_watchdog,
+    guard_undocked_while_shut,
+    guard_cable_pulled_at_once,
+    guard_undocked_then_shut,
+    guard_shut_as_the_work_ends,
+    guard_undocked_and_shut_as_the_work_ends,
+    guard_not_with_only_the_lid_open,
+    guard_watchdog_gone,
+    guard_heat,
+    guard_battery,
+    guard_setting_turned_off,
 )
 
 

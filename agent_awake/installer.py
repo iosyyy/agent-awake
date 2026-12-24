@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-from . import __version__, clock, closed_lid, config, core, engine, hookfiles, paths, procs
+from . import __version__, clock, closed_lid, config, core, engine, hookfiles, lid_guard, paths, procs
 from .agents import AGENTS, FILES, FLAT, GROUPS, Agent
 from .hookfiles import InstallError, launcher
 
@@ -34,6 +34,7 @@ OWN_FILES = (
     "session.json",
     "builtin.json",  # its name in the first versions
     "lid.json",
+    "lid-request",
     "history.json",
     "install.json",
     "lock",
@@ -565,6 +566,8 @@ def uninstall(dry_run: bool) -> int:
         for change in changes:
             print(change.diff())
         print(f"would stop the launchd job {LABEL} and remove {paths.home()}")
+        if lid_guard.ours():
+            print("would remove the lid guard, which needs an administrator's password")
         print("dry run: nothing was changed")
         return 0
     remove_changes(changes)
@@ -579,6 +582,14 @@ def uninstall(dry_run: bool) -> int:
             print("the running session could not be ended; it ends by itself within 60 minutes")
         if not closed_lid.turn_off(clock.boot_id(), even_docked=True):  # also when the lock was taken
             print("macOS did not turn the closed-lid switch off; restart the Mac to clear it")
+        try:
+            if lid_guard.ours():
+                lid_guard.remove()
+        except lid_guard.GuardError as exc:
+            print(f"the lid guard is still there, but does nothing any more ({exc}); to remove it, run:")
+            print(f"  sudo launchctl bootout system/{lid_guard.LABEL}")
+            print(f"  sudo rm -f {lid_guard.SCRIPT} {lid_guard.PLIST} {lid_guard.MARK}")
+            print("  sudo pmset -a disablesleep 0")
         remove_own_files()
     elif paths.home().is_dir():
         print(f"{paths.home()} holds no installation; left alone")

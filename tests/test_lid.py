@@ -28,11 +28,10 @@ class TestProperties(unittest.TestCase):
     def test_yes_and_no_are_read(self):
         with mock.patch.object(procs, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, IOREG, "")):
             self.assertEqual(lid.power_properties(), {"AppleClamshellState": False, "SleepDisabled": True})
-            self.assertIs(lid.lid_closed(), False)
 
-    def test_a_mac_without_a_lid(self):
-        with mock.patch.object(procs, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", "")):
-            self.assertIsNone(lid.lid_closed())
+    def test_the_lid_is_read_the_same_without_ioreg(self):
+        """Read-only, on the Mac that runs the tests. None on one without a lid."""
+        self.assertIs(lid.lid_closed(), lid.power_properties().get("AppleClamshellState"))
 
 
 class FakeMac:

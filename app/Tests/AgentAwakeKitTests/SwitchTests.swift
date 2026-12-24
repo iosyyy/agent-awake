@@ -36,6 +36,9 @@ import Testing
                 \(fails ? "echo no room on the disk >&2; exit 1" : "")
                 [ "$1" = install ] && echo true > agent || echo false > agent
                 sleep 0.5 ;;
+            lid-guard)
+                echo "$2 $3" >> calls
+                echo "agent-awake: cancelled; nothing was changed" >&2; exit 1 ;;
             config)
                 sleep 0.3
                 echo "$3" > lid
@@ -103,4 +106,15 @@ import Testing
     let seen = try await slow.positions(agentSwitch) { slow.model.setAgent("gemini", true) }
     #expect(seen == [false, true, false])
     #expect(reasons == ["agent-awake could not do that: no room on the disk"])
+}
+
+@MainActor @Test func closingThePasswordWindowIsNoFailure() async throws {
+    let slow = try await Slow(on: false)
+    var reasons: [String] = []
+    slow.model.explain = { reasons.append("\($0): \($1)") }
+    slow.model.setLidGuard(true)
+    _ = try await slow.positions(agentSwitch) {}
+    let calls = try String(contentsOf: slow.home.appendingPathComponent("bin/calls"), encoding: .utf8)
+    #expect(calls == "allow --prompt\n")
+    #expect(reasons.isEmpty)
 }

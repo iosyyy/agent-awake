@@ -333,6 +333,26 @@ public struct SettingsView: View {
         }
     }
 
+    private func lidGuard(_ permission: String) -> some View {
+        let takeBack = permission == "yes" || (permission != "no" && !settings.closedLid)
+        let detail: String
+        switch permission {
+        case "no": detail = tr("macOS sends a closed Mac to sleep at that moment. An administrator has to allow this once.")
+        case "yes" where settings.closedLid:
+            detail = tr("An administrator allowed it. While an agent works or a timer runs, and a display is connected or the lid is closed, choosing Sleep does nothing.")
+        case "yes": detail = tr("Allowed, but it does nothing while the setting above is off.")
+        default: detail = tr("It does not run, or is from another version. Allow it again.")
+        }
+        return row(tr("Also when a display is plugged in or out"), detail, first: false) {
+            Button(takeBack ? tr("Remove…") : permission == "no" ? tr("Allow…") : tr("Allow Again…")) {
+                model.setLidGuard(!takeBack)
+            }
+            .buttonStyle(FillButton())
+            .disabled(model.askingForPassword)
+        }
+        .disabled(!settings.closedLid && permission == "no")
+    }
+
     private func name(_ help: SettingsState.AgentCard.Help) -> String {
         switch help {
         case .replaceOlder: return tr("Replace…")
@@ -357,6 +377,7 @@ public struct SettingsView: View {
             ) {
                 Switch(tr("Keep awake with the lid closed"), settings.closedLid) { model.setClosedLid($0) }
             }
+            if let permission = model.report?.lidGuard { lidGuard(permission) }
             row(
                 tr("When the last agent is done, let the Mac sleep"),
                 tr("Leave a gap if you often send the next task right after."), first: false
@@ -369,10 +390,15 @@ public struct SettingsView: View {
         }
         .disabled(!canChange)
         box {
-            row(tr("Play a sound when the lid closes"), tr("It tells you that the Mac stays awake. No sound: it goes to sleep.")) {
+            row(
+                tr("Play a sound when the lid closes"),
+                model.preferences.lidSound.isEmpty
+                    ? tr("So that you hear whether the Mac stays awake.")
+                    : tr("It tells you that the Mac stays awake. No sound: it goes to sleep.")
+            ) {
                 Choice(
                     title: tr("Play a sound when the lid closes"), value: model.preferences.lidSound,
-                    options: Preferences.lidSounds.map { ($0, $0) } + [("", tr("No sound"))], set: model.setLidSound)
+                    options: [("", tr("No sound"))] + Preferences.lidSounds.map { ($0, $0) }, set: model.setLidSound)
             }
             .disabled(!settings.closedLid)
             row(

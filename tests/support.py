@@ -3,12 +3,13 @@ directory or another copy of agent-awake: HOME and AGENT_AWAKE_HOME always point
 
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_awake import clock, core, history, hooks, leases, lid, power, procs
+from agent_awake import clock, core, history, hooks, installer, leases, lid, lid_guard, power, procs
 from agent_awake.procs import Proc
 
 
@@ -42,6 +43,12 @@ class FakeKeeper(core.Keeper):
         return True
 
 
+def no_launchctl(*args):
+    if args[0] != "print":
+        raise AssertionError("a test wanted to change a launchd job")
+    return subprocess.CompletedProcess(args, 113, "", "")
+
+
 class TempHome(unittest.TestCase):
     """HOME and AGENT_AWAKE_HOME in a temp directory."""
 
@@ -62,6 +69,21 @@ class TempHome(unittest.TestCase):
         guard = mock.patch.object(lid, "stay_awake_when_closed", side_effect=real_switch)
         guard.start()
         self.addCleanup(guard.stop)
+        # The label of the job is the same everywhere, so a temp home does not protect the watchdog of the user.
+        launchctl = mock.patch.object(installer, "launchctl", no_launchctl)
+        launchctl.start()
+        self.addCleanup(launchctl.stop)
+        no_password = AssertionError("a test asked for the administrator's password")
+        for name, fake in (
+            ("SCRIPT", self.root / "root" / "lid-guard"),
+            ("PLIST", self.root / "root" / "lid-guard.plist"),
+            ("MARK", self.root / "root" / "lid-guard.on"),
+            ("_as_admin", mock.Mock(side_effect=no_password)),
+            ("_loaded", lambda: True),
+        ):
+            patch = mock.patch.object(lid_guard, name, fake)
+            patch.start()
+            self.addCleanup(patch.stop)
 
 
 class Base(TempHome):

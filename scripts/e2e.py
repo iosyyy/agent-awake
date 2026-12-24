@@ -46,7 +46,7 @@ def main() -> None:
         os.environ.pop(name, None)
     os.environ["HOME"] = str(home)
 
-    from agent_awake import core, installer, paths
+    from agent_awake import core, installer, lid_guard, paths
 
     if not WITH_LAUNCHD:
         installer.stop_watchdog = installer.start_watchdog = lambda: None
@@ -123,6 +123,7 @@ def main() -> None:
         subprocess.run([command, "timer", "off"], check=True, capture_output=True)
         check("and releases it when stopped", eventually(lambda: not asserted(pid)))
     finally:
+        lid_guard.ours = lambda: False  # never the one of this Mac: it would ask for a password
         code = installer.uninstall(False)
     check("uninstall", code == 0)
     check("settings.json is back to what it was", settings.read_text() == '{\n  "model": "opus"\n}\n')

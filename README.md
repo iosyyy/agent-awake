@@ -105,7 +105,7 @@ The app contains the command line tool. The first time you open it, it asks whic
 - **It can speak up**, all of it off until you turn it on: when an agent waits for you, when all are done, when an agent
   cannot reach its service, and with a short summary when you come back after ten minutes or more.
 - **When every agent is done** it can run one of your own shortcuts from the Shortcuts app.
-- **When you close the lid** and the Mac will stay awake (`closed_lid`), it plays a sound. You can choose another or none.
+- **When you close the lid** and the Mac will stay awake (`closed_lid`), it can play a sound. Off until you choose one.
 - The panel is made of the system's glass on macOS 26 and later, and of the blur of its menus before that.
 - **Quitting the app changes nothing about agents**; they still keep the Mac awake, and a timer keeps running. The app
   asks whether you want to turn agent-awake off too.
@@ -184,8 +184,20 @@ the lid is shut". It needs no root, but Apple does not document it, so a macOS u
 - **The switch does not end by itself** when agent-awake is killed. The watchdog, which launchd starts again, turns it
   off; that is why the setting needs an installed watchdog. A restart clears it too.
 - **With an external display** macOS uses the same switch itself, so agent-awake leaves it alone. If you unplug the
-  display while the lid is shut, the Mac sleeps, even if an agent works. Open the lid first, unplug, wait a few seconds,
-  then close it.
+  display while the lid is shut, or plug one in, the Mac goes to sleep, even if an agent works. Open the lid first, unplug,
+  wait a few seconds, then close it. Or allow the lid guard:
+
+  ```sh
+  agent-awake lid-guard         # what it is, word for word
+  agent-awake lid-guard allow   # needs closed_lid; macOS asks for an administrator's password
+  agent-awake lid-guard remove
+  ```
+
+  The app has the same under **Settings → Staying Awake**. A small script then turns sleep off (`pmset disablesleep`)
+  while agent-awake wants the Mac awake *and* the lid is shut or an external display is connected (it has to be ready
+  before you unplug), and for up to 30 seconds more. During that time the Mac does not sleep for any reason, not
+  even when you choose Sleep. It ends by itself when agent-awake is killed, at 5% battery, at critical heat and when the
+  Mac starts ([details](docs/closed-lid.md#the-lid-guard-route-b-kept-small)).
 - It is one switch for the whole Mac. Do not use the closed-lid mode of another keep-awake app at the same time.
 
 ## Uninstall
@@ -254,7 +266,7 @@ connection*, once a minute to the service of an agent while it works, without yo
   charger is connected or the Mac has cooled down.
 - **Other apps are left alone.** If another program keeps your Mac awake too, neither gets in the way of the other.
 - **It never breaks the agent.** A hook that fails writes a line to the log and exits successfully.
-- **No root**, no `sudoers` entry, no `pmset` setting.
+- **No root**, no `sudoers` entry, no `pmset` setting, unless you allow the [lid guard](#closed-lid).
 
 **Closed lids and heat:** a MacBook working in a bag gets hot and drains its battery. If you use
 `closed_lid`, keep the closed Mac somewhere with air around it, ideally on power.
