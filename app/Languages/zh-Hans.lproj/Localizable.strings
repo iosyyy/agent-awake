@@ -365,6 +365,7 @@
 "What happened while you were away" = "你回来时给一份小结";
 "When you come back after 10 minutes or more." = "离开 10 分钟以上，回来时告诉你。";
 "Play a sound when the lid closes" = "合盖时响一声";
+"So that you hear whether the Mac stays awake." = "选一个声音，合盖时就能听出 Mac 会不会继续醒着。";
 "It tells you that the Mac stays awake. No sound: it goes to sleep." = "响了表示 Mac 会继续醒着，没响就是会睡眠。";
 "No sound" = "不响";
 "When every agent is done, run a shortcut" = "全部做完后运行快捷指令";

@@ -390,10 +390,15 @@ public struct SettingsView: View {
         }
         .disabled(!canChange)
         box {
-            row(tr("Play a sound when the lid closes"), tr("It tells you that the Mac stays awake. No sound: it goes to sleep.")) {
+            row(
+                tr("Play a sound when the lid closes"),
+                model.preferences.lidSound.isEmpty
+                    ? tr("So that you hear whether the Mac stays awake.")
+                    : tr("It tells you that the Mac stays awake. No sound: it goes to sleep.")
+            ) {
                 Choice(
                     title: tr("Play a sound when the lid closes"), value: model.preferences.lidSound,
-                    options: Preferences.lidSounds.map { ($0, $0) } + [("", tr("No sound"))], set: model.setLidSound)
+                    options: [("", tr("No sound"))] + Preferences.lidSounds.map { ($0, $0) }, set: model.setLidSound)
             }
             .disabled(!settings.closedLid)
             row(

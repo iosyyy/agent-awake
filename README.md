@@ -105,7 +105,7 @@ The app contains the command line tool. The first time you open it, it asks whic
 - **It can speak up**, all of it off until you turn it on: when an agent waits for you, when all are done, when an agent
   cannot reach its service, and with a short summary when you come back after ten minutes or more.
 - **When every agent is done** it can run one of your own shortcuts from the Shortcuts app.
-- **When you close the lid** and the Mac will stay awake (`closed_lid`), it plays a sound. You can choose another or none.
+- **When you close the lid** and the Mac will stay awake (`closed_lid`), it can play a sound. Off until you choose one.
 - The panel is made of the system's glass on macOS 26 and later, and of the blur of its menus before that.
 - **Quitting the app changes nothing about agents**; they still keep the Mac awake, and a timer keeps running. The app
   asks whether you want to turn agent-awake off too.

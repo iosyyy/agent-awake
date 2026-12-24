@@ -132,6 +132,7 @@ private func state(
     let store = try #require(UserDefaults(suiteName: name))
     defer { store.removePersistentDomain(forName: name) }
     let first = Preferences(store)
+    #expect(first.lidSound.isEmpty)  // no sound that nobody asked for
     #expect(first.iconText == .timer && !first.tellWhenDone && !first.checksDaily && first.panelShortcut == nil)
     first.iconText = .agents
     first.tellSilent = true

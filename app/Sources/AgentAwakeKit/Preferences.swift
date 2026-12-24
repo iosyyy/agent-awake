@@ -65,7 +65,7 @@ public final class Preferences: ObservableObject {
         tellWaiting = store.bool(forKey: "tellWaiting")
         tellOffline = store.bool(forKey: "tellOffline")
         tellSummary = store.bool(forKey: "tellSummary")
-        lidSound = store.string(forKey: "lidSound") ?? Self.lidSounds[0]
+        lidSound = store.string(forKey: "lidSound") ?? ""
         afterwards = store.string(forKey: "afterwards") ?? ""
         iconText = store.string(forKey: "iconText").flatMap(IconText.init) ?? .timer
         tellWhenDone = store.bool(forKey: "tellWhenDone")
@@ -82,7 +82,7 @@ public final class Preferences: ObservableObject {
         iconText = .timer
         (tellWhenDone, tellPower, tellSilent, checksDaily) = (false, false, false, false)
         (tellWaiting, tellOffline, tellSummary) = (false, false, false)
-        (look, lidSound, afterwards) = (.system, Self.lidSounds[0], "")
+        (look, lidSound, afterwards) = (.system, "", "")
         (panelShortcut, timerShortcut) = (nil, nil)
     }
 
