@@ -117,7 +117,7 @@ def explain_sleeps(locked) -> None:
     if not any(not cause for *_, cause in read()["sleeps"]):
         return
     try:
-        power_log = procs.run(["/usr/bin/pmset", "-g", "log"], timeout=60).stdout
+        power_log = procs.run(["/usr/bin/pmset", "-g", "log"], timeout=20).stdout
     except (OSError, subprocess.TimeoutExpired):
         power_log = ""
     with locked():

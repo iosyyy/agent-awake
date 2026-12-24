@@ -5,7 +5,8 @@ only after it is off. Whoever finds the marker without a reason to stay awake tu
 the watchdog (launchd starts it again when it dies) or `uninstall`. A restart of the Mac clears the switch too.
 
 macOS's power daemon writes the same switch: it clears it a few seconds after the lid was opened, and when
-an external display is unplugged. So while it is wanted, the watchdog sets it again every other second.
+an external display comes or goes. So while it is wanted, the watchdog sets it again every other second. With
+the lid shut the Mac falls asleep before that; only the optional lid guard (lid_guard.py) prevents it.
 
 macOS uses the switch for a closed Mac with an external display, too. Turning it off there would put the
 Mac to sleep under the user's hands, so with an external display connected it is left alone, and one of
@@ -16,7 +17,7 @@ from __future__ import annotations
 import json
 import os
 
-from . import clock, lid, paths
+from . import clock, lid, lid_guard, paths
 from .log import log
 
 CHECK_SECONDS = 50  # how often a pass sets the switch again; the watchdog does it far more often
@@ -85,8 +86,11 @@ def align(state, wanted: bool) -> None:
     state.lid_wanted = wanted
     if not wanted:
         state.lid_checked_at, state.lid_problem = -1e18, ""
+        lid_guard.ask(False)
+        lid_guard.wait_until_released()  # first: a closed Mac goes to sleep when the switch goes off, or not at all
         turn_off(state.boot, even_docked=False)
         return
+    lid_guard.ask(bool(lid.lid_closed()))
     now = clock.mono()
     if now - state.lid_checked_at < CHECK_SECONDS:
         return

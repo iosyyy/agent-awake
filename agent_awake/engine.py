@@ -11,7 +11,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 
-from . import clock, closed_lid, config, history, leases, lid, paths, power, procs
+from . import clock, closed_lid, config, history, leases, lid, lid_guard, paths, power, procs
 from .core import NO_SESSION, Keeper
 from .leases import REBOOT_SLACK_SECONDS, num
 from .log import log
@@ -214,7 +214,10 @@ def keep_lid_switch() -> None:
     try:
         with locked(0):
             state = State.load()
-            if state.lid_wanted and state.expires_at > clock.mono() and not lid.external_display_online():
+            if not state.lid_wanted or state.expires_at <= clock.mono():
+                return
+            lid_guard.ask(bool(lid.lid_closed()))  # first: macOS answers slowly while a display comes or goes
+            if not lid.external_display_online():
                 closed_lid.turn_on(state.boot)  # what goes wrong is reported by the next pass
     except LockBusy:
         pass  # whoever holds it decides about the switch, too

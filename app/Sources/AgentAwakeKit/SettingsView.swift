@@ -333,6 +333,26 @@ public struct SettingsView: View {
         }
     }
 
+    private func lidGuard(_ permission: String) -> some View {
+        let takeBack = permission == "yes" || (permission != "no" && !settings.closedLid)
+        let detail: String
+        switch permission {
+        case "no": detail = tr("macOS sends a closed Mac to sleep at that moment. An administrator has to allow this once.")
+        case "yes" where settings.closedLid:
+            detail = tr("An administrator allowed it. It works only while the lid is closed and an agent works.")
+        case "yes": detail = tr("Allowed, but it does nothing while the setting above is off.")
+        default: detail = tr("It does not run, or is from another version. Allow it again.")
+        }
+        return row(tr("Also when a display is plugged in or out"), detail, first: false) {
+            Button(takeBack ? tr("Remove…") : permission == "no" ? tr("Allow…") : tr("Allow Again…")) {
+                model.setLidGuard(!takeBack)
+            }
+            .buttonStyle(FillButton())
+            .disabled(model.askingForPassword)
+        }
+        .disabled(!settings.closedLid && permission == "no")
+    }
+
     private func name(_ help: SettingsState.AgentCard.Help) -> String {
         switch help {
         case .replaceOlder: return tr("Replace…")
@@ -357,6 +377,7 @@ public struct SettingsView: View {
             ) {
                 Switch(tr("Keep awake with the lid closed"), settings.closedLid) { model.setClosedLid($0) }
             }
+            if let permission = model.report?.lidGuard { lidGuard(permission) }
             row(
                 tr("When the last agent is done, let the Mac sleep"),
                 tr("Leave a gap if you often send the next task right after."), first: false

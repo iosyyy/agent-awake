@@ -33,6 +33,6 @@ Everything below is for the agent.
 - If `install` refuses, it has changed nothing. Show the user its message; do not work around it by editing hook files or
   deleting anything. "Another copy" means that hooks of an older setup are still there. Ask the user; if they agree, `--replace-other-copy`
   puts ours in their place. The older program and its launchd job stay, so tell the user about them.
-- Do not use `sudo`, do not change `pmset`, and do not turn on `closed_lid`. That setting is experimental and the user's
-  own decision.
+- Do not use `sudo`, do not change `pmset`, and do not turn on `closed_lid` or run `lid-guard allow`. These are
+  experimental and the user's own decision.
 - To undo everything: `~/.local/share/agent-awake/bin/agent-awake uninstall`.

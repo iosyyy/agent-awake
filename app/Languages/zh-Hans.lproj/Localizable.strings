@@ -144,6 +144,15 @@
 "Otherwise it turns off as usual while the Mac stays awake." = "关闭时，屏幕照常熄灭，Mac 仍然醒着。";
 "Keep awake with the lid closed" = "合盖也保持唤醒";
 "Experimental. Give a closed Mac air: it gets warm." = "实验性功能。合盖后会发热，请保持通风。";
+"Also when a display is plugged in or out" = "插拔显示器时也不睡";
+"macOS sends a closed Mac to sleep at that moment. An administrator has to allow this once." = "合着盖子插拔时，macOS 会让 Mac 立刻睡眠。需要管理员允许一次。";
+"An administrator allowed it. It works only while the lid is closed and an agent works." = "管理员已允许。只在合着盖子、并且 agent 在干活时起作用。";
+"Allowed, but it does nothing while the setting above is off." = "已允许，但上面那项关着时不起作用。";
+"It does not run, or is from another version. Allow it again." = "它没有在运行，或者来自其他版本。请重新允许。";
+"Allow…" = "允许…";
+"Allow Again…" = "重新允许…";
+"Agent Awake wants to keep your closed Mac awake when a display is plugged in or out." = "Agent Awake 想在插拔显示器时，让合着盖子的 Mac 保持唤醒。";
+"Agent Awake wants to take back this permission." = "Agent Awake 要收回这项权限。";
 "When the last agent is done, let the Mac sleep" = "最后一个 agent 做完后，让 Mac 睡眠";
 "Leave a gap if you often send the next task right after." = "如果你常常马上发下一个任务，可以留点间隔。";
 "Sleep delay" = "多久后睡眠";

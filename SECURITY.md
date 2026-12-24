@@ -2,7 +2,12 @@
 
 agent-awake runs as you, on your Mac, every time your coding agent uses a tool. Its rules follow from that.
 
-- **No root.** It installs no privileged helper and no `sudoers` rule, and changes no `pmset` setting.
+- **No root, unless you allow the lid guard.** Without it there is no privileged helper, no `sudoers` rule and no changed
+  `pmset` setting. The [lid guard](docs/closed-lid.md#the-lid-guard-route-b-kept-small) is off until an administrator
+  allows it in macOS's own password window; agent-awake never sees the password. It is one shell script, owned by root and
+  run by launchd. It reads nothing but the age of one file in your home folder, and the only setting it changes is
+  `pmset disablesleep`. So a program that runs as you can keep a Mac awake through it, and nothing else.
+  `agent-awake lid-guard` prints all of it before you allow it.
 - **Almost no network.** It opens no port and sends no telemetry. The command line tool makes no request. The app asks
   GitHub for the newest version number when you press *Check Now*, or once a day if you turn that on. If you turn on *An
   agent has no connection*, it also asks the service of a working agent once a minute whether it answers: a bare `HEAD`

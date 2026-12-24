@@ -51,10 +51,10 @@ let others = [
 
 func report(
     agents: String = "", timer: String = "null", held: String = "", session: Int? = 3000, lid: Bool = false, refused: String = "",
-    known: String = "\(claude),\(codex)", enabled: Bool = true
+    known: String = "\(claude),\(codex)", enabled: Bool = true, lidGuard: String = "no"
 ) -> Report {
     let json = """
-        {"version":"0.1.0","problem":null,"session_remaining":\(session.map(String.init) ?? "null"),"closed_lid_problem":"\(refused)",
+        {"version":"0.1.0","problem":null,"session_remaining":\(session.map(String.init) ?? "null"),"closed_lid_problem":"\(refused)","lid_guard":"\(lidGuard)",
          "settings":{"enabled":\(enabled),"keep_display_on":false,"closed_lid":\(lid),"wait_minutes":0,"low_battery_percent":10,"only_while_charging":false},
          "wait_remaining":null,"held_back":"\(held)","battery_percent":10,"timer":\(timer),"leases":[\(agents)],"installed":{"watchdog":true},"agents":[\(known)]}
         """
@@ -117,6 +117,13 @@ let language = MainActor.assumeIsolated {
             model.page = page
             try draw("settings-\(name)-\(page.rawValue)", SettingsView(model: model, now: time, calendar: utc), dark: dark, into: folder)
         }
+    }
+    for permission in ["no", "yes"] {
+        let report = report(agents: working, lid: true, known: known, lidGuard: permission)
+        let model = Model(
+            fixed: PanelState(report, now: time, calendar: utc), report: report, history: history, preferences: preferences, language: language)
+        model.page = .awake
+        try draw("settings-guard-\(permission)", SettingsView(model: model, now: time, calendar: utc), dark: dark, into: folder)
     }
     preferences.newestVersion = "0.2.0"
     let report = report(agents: working, known: known)

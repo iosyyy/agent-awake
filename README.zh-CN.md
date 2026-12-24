@@ -162,8 +162,12 @@ agent 干活或计时进行时，agent-awake 会打开 macOS 内核里的一个�
 - **没有人干活时，开关马上关掉**（设了 `wait_minutes` 就等它过去），合着的 Mac 随即睡眠。电量低或严重过热时也一样，一分钟内生效。
 - **agent-awake 被杀掉时，这个开关不会自己关。** 看门狗会关掉它，而 launchd 会重新启动看门狗，所以这项设置要求已安装看门狗。
   重启 Mac 也会清除。
-- **接着外接显示器时** macOS 自己也用这个开关，所以 agent-awake 不去动它。合着盖子拔掉显示器，即使 agent 在干活，Mac 也会睡。
+- **接着外接显示器时** macOS 自己也用这个开关，所以 agent-awake 不去动它。合着盖子插拔显示器，即使 agent 在干活，Mac 也会睡。
   请先打开盖子再拔，等几秒后再合上。
+- **合着盖子插拔显示器也不想让它睡**，先打开 `closed_lid`，再在 app 的 **设置 → 保持唤醒** 里点“允许…”，或者运行
+  `agent-awake lid-guard allow`，macOS 会要一次管理员密码。之后只在合着盖子、并且 agent 在干活时，一个小脚本会以 root 身份用
+  `pmset disablesleep` 关掉睡眠；这段时间里 Mac 怎样都不会睡，手动选“睡眠”也不行。agent-awake 被杀掉、电量到 5%、严重过热或 Mac
+  重新开机时，它会自己恢复。先看内容：`agent-awake lid-guard`；收回：`agent-awake lid-guard remove`。
 - 整台 Mac 只有这一个开关，不要同时使用其他保持唤醒 app 的合盖模式。
 
 ## 卸载
@@ -221,7 +225,7 @@ hook 只读取事件名、会话 id、工作文件夹的名字（不含路径）
   或降温后，一分钟内自动恢复。
 - **不影响其他 app。** 如果还有别的程序让 Mac 保持唤醒，两边互不干扰。
 - **不会弄坏 agent。** hook 出错时只写一行日志，照常成功退出。
-- **不需要 root**，不加 `sudoers` 规则，不改 `pmset` 设置。
+- **不需要 root**，不加 `sudoers` 规则，不改 `pmset` 设置；唯一的例外是你自己允许的 [`lid-guard`](#合盖)。
 
 **合盖和发热：** 装在包里干活的 MacBook 会发烫，也很耗电。使用 `closed_lid` 时，请把合上的 Mac 放在通风的地方，最好接着
 电源。

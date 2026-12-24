@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_awake import clock, core, history, hooks, leases, lid, power, procs
+from agent_awake import clock, core, history, hooks, leases, lid, lid_guard, power, procs
 from agent_awake.procs import Proc
 
 
@@ -62,6 +62,17 @@ class TempHome(unittest.TestCase):
         guard = mock.patch.object(lid, "stay_awake_when_closed", side_effect=real_switch)
         guard.start()
         self.addCleanup(guard.stop)
+        no_password = AssertionError("a test asked for the administrator's password")
+        for name, fake in (
+            ("SCRIPT", self.root / "root" / "lid-guard"),
+            ("PLIST", self.root / "root" / "lid-guard.plist"),
+            ("MARK", self.root / "root" / "lid-guard.on"),
+            ("_as_admin", mock.Mock(side_effect=no_password)),
+            ("_loaded", lambda: True),
+        ):
+            patch = mock.patch.object(lid_guard, name, fake)
+            patch.start()
+            self.addCleanup(patch.stop)
 
 
 class Base(TempHome):
