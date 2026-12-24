@@ -41,7 +41,7 @@ public struct Tool: Sendable {
     /// The same with the program inside the app, which works before anything is installed.
     @discardableResult
     public func setUp(_ arguments: [String]) throws -> Data {
-        guard let bundled else { throw Failure(message: "This build of the app has no installer in it.") }
+        guard let bundled else { throw Failure(message: tr("This build of the app has no installer in it.")) }
         return try run(bundled, arguments, 120)
     }
 
@@ -59,7 +59,7 @@ public struct Tool: Sendable {
         if ended.wait(timeout: .now() + timeout) == .timedOut {
             process.terminate()
             if ended.wait(timeout: .now() + 2) == .timedOut { kill(process.processIdentifier, SIGKILL) }
-            throw Failure(message: "It did not answer within \(Int(timeout.rounded(.up))) seconds.")
+            throw Failure(message: tr("It did not answer within %ld seconds.", Int(timeout.rounded(.up))))
         }
         guard process.terminationStatus == 0 else {
             let message = String(decoding: try Self.contents(errors), as: UTF8.self)

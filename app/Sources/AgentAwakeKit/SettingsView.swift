@@ -55,18 +55,32 @@ public struct SettingsView: View {
 
     private func sidebar(_ state: SettingsState) -> some View {
         VStack(spacing: 1) {
-            page(.overview, "Overview")
-            page(.agents, "Agents", badge: state.problems)
-            page(.awake, "Staying Awake")
-            page(.alerts, "Menu Bar and Alerts")
-            page(.updates, "Updates", badge: model.newerVersion != nil || model.toolIsOutdated ? 1 : 0)
-            page(.advanced, "Advanced")
+            page(.overview, tr("Overview"))
+            page(.agents, tr("Agents"), badge: state.problems)
+            page(.awake, tr("Staying Awake"))
+            page(.alerts, tr("Menu Bar and Alerts"))
+            page(.updates, tr("Updates"), badge: model.newerVersion != nil || model.toolIsOutdated ? 1 : 0)
+            page(.advanced, tr("Advanced"))
             Spacer()
+            language
         }
         .padding(EdgeInsets(top: 46, leading: 10, bottom: 12, trailing: 10))
         .frame(width: 200)
         .background(palette.side)
         .overlay(alignment: .trailing) { palette.line.frame(width: 1) }
+    }
+
+    /// In sight on every page: whoever ends up in a language they cannot read finds the globe.
+    private var language: some View {
+        HStack(spacing: 8) {
+            Globe().stroke(style: StrokeStyle(lineWidth: 1.2, lineCap: .round)).frame(width: 16, height: 16)
+                .foregroundColor(palette.muted).accessibilityHidden(true)
+            Choice(
+                title: tr("Language"), value: model.language.choice,
+                options: [(nil, tr("Same as the Mac"))] + model.language.codes.map { ($0, Language.name($0)) },
+                set: model.language.choose, width: 127)
+        }
+        .padding(.leading, 9)
     }
 
     private func page(_ page: Model.Page, _ title: String, badge: Int = 0) -> some View {
@@ -83,7 +97,7 @@ public struct SettingsView: View {
                         .foregroundColor(scheme == .dark ? Color(hex: 0x221500) : .white)
                         .frame(minWidth: 17, minHeight: 17)
                         .background(Capsule().fill(palette.warning))
-                        .accessibilityLabel("\(badge) need attention")
+                        .accessibilityLabel(tr("%ld need attention", badge))
                 }
             }
         }
@@ -98,15 +112,15 @@ public struct SettingsView: View {
         day(state)
         if !state.week.isEmpty {
             box {
-                row("This week") { Text(state.week) }
-                row("Slept while an agent worked", state.lastSleep, first: false) {
-                    Text(state.sleeps == 0 ? "Never" : state.sleeps == 1 ? "1 time" : "\(state.sleeps) times")
+                row(tr("This week")) { Text(state.week) }
+                row(tr("Slept while an agent worked"), state.lastSleep, first: false) {
+                    Text(state.sleeps == 0 ? tr("Never") : state.sleeps == 1 ? tr("1 time") : tr("%ld times", state.sleeps))
                 }
             }
             .padding(.top, 12)
         }
         if state.connected {
-            section("With your settings")
+            section(tr("With your settings"))
             outcomes(state)
         }
     }
@@ -136,10 +150,10 @@ public struct SettingsView: View {
 
     @ViewBuilder private var heroActions: some View {
         if let step = model.state.step {
-            Button(step == .review ? "Review Agents" : step.title) { model.take(step) }.buttonStyle(FillButton(.main))
+            Button(step == .review ? tr("Review Agents") : step.title) { model.take(step) }.buttonStyle(FillButton(.main))
         } else {
             HStack(spacing: 6) {
-                Text("Stay awake for").font(.system(size: 12)).foregroundColor(palette.muted).fixedSize()
+                Text(tr("Stay awake for")).font(.system(size: 12)).foregroundColor(palette.muted).fixedSize()
                     .padding(.trailing, 2)
                 ForEach(PanelState.Chip.allCases, id: \.self) { chip in
                     let selected = model.state.chip == chip
@@ -169,13 +183,13 @@ public struct SettingsView: View {
     private func day(_ state: SettingsState) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("What kept your Mac awake today").fontWeight(.bold)
+                Text(tr("What kept your Mac awake today")).fontWeight(.bold)
                 Spacer()
                 Text(state.today).font(.system(size: 12)).foregroundColor(palette.muted)
             }
             .padding(.bottom, 10)
             if state.lanes.isEmpty {
-                small("Nothing yet. The day fills in as your agents work.").padding(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
+                small(tr("Nothing yet. The day fills in as your agents work.")).padding(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
             } else {
                 ForEach(state.lanes) { lane in
                     laneRow(Text(lane.title), Text(lane.total).foregroundColor(palette.muted)) {
@@ -241,15 +255,15 @@ public struct SettingsView: View {
     // -- Agents
 
     @ViewBuilder private func agents(_ state: SettingsState) -> some View {
-        title("Agents", "Each one tells Agent Awake when it starts and stops working.")
+        title(tr("Agents"), tr("Each one tells Agent Awake when it starts and stops working."))
         if state.nothingSetUp {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("No agent is set up").fontWeight(.bold)
-                    Text("Agent Awake cannot tell when they work.")
+                    Text(tr("No agent is set up")).fontWeight(.bold)
+                    Text(tr("Agent Awake cannot tell when they work."))
                 }
                 Spacer()
-                Button("Set Up Agents…") { model.take(.setUp) }.buttonStyle(FillButton(.main))
+                Button(tr("Set Up Agents…")) { model.take(.setUp) }.buttonStyle(FillButton(.main))
             }
             .padding(EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14))
             .background(RoundedRectangle(cornerRadius: 10).fill(palette.warningFill))
@@ -260,7 +274,9 @@ public struct SettingsView: View {
         }
         if !state.others.isEmpty {
             Button(
-                showsOthers.wrappedValue ? "Hide the others" : "Show \(state.others.count) more that \(state.others.count == 1 ? "is" : "are") not on this Mac"
+                showsOthers.wrappedValue ? tr("Hide the others") : state.others.count == 1
+                        ? tr("Show 1 more that is not on this Mac")
+                        : tr("Show %ld more that are not on this Mac", state.others.count)
             ) { showsOthers.wrappedValue.toggle() }
                 .buttonStyle(LinkButton()).font(.system(size: 12))
                 .padding(EdgeInsets(top: 7, leading: 2, bottom: 0, trailing: 2))
@@ -271,7 +287,7 @@ public struct SettingsView: View {
                             Monogram(text: SettingsState.monogram(name), live: false)
                             Text(name)
                             Spacer()
-                            small("Not on this Mac")
+                            small(tr("Not on this Mac"))
                         }
                         .opacity(0.5)
                     }
@@ -279,10 +295,10 @@ public struct SettingsView: View {
                 .padding(.top, 7)
             }
         }
-        section("Or without this window")
+        section(tr("Or without this window"))
         box {
-            row("Let an agent do it", "Copies a prompt. Your agent shows what would change, then installs.") {
-                Button(copied.wrappedValue == "prompt" ? "Copied" : "Copy Prompt") {
+            row(tr("Let an agent do it"), tr("Copies a prompt. Your agent shows what would change, then installs.")) {
+                Button(copied.wrappedValue == "prompt" ? tr("Copied") : tr("Copy Prompt")) {
                     Model.copy(SetupState.prompt)
                     copied.wrappedValue = "prompt"
                 }
@@ -298,15 +314,15 @@ public struct SettingsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(agent.title).frame(minHeight: 18)
                 if busy {
-                    small(agent.on ? "Setting up…" : "Removing…")
+                    small(agent.on ? tr("Setting up…") : tr("Removing…"))
                 } else {
                     small(agent.status, agent.bad ? palette.warning : palette.muted)
                 }
             }
             Spacer(minLength: 0)
-            if !agent.today.isEmpty && agent.help == nil { small("\(agent.today)\ntoday").multilineTextAlignment(.trailing) }
+            if !agent.today.isEmpty && agent.help == nil { small(tr("%@\ntoday", agent.today)).multilineTextAlignment(.trailing) }
             if let help = agent.help {
-                Button(copied.wrappedValue == agent.id ? "Copied" : name(help)) {
+                Button(copied.wrappedValue == agent.id ? tr("Copied") : name(help)) {
                     model.help(help, agent.id)
                     if case .copy = help { copied.wrappedValue = agent.id }
                 }
@@ -319,52 +335,75 @@ public struct SettingsView: View {
 
     private func name(_ help: SettingsState.AgentCard.Help) -> String {
         switch help {
-        case .replaceOlder: return "Replace…"
-        case .openCodex: return "Open Codex"
-        case .copy: return "Copy"
-        case .showFile: return "Show File"
+        case .replaceOlder: return tr("Replace…")
+        case .openCodex: return tr("Open Codex")
+        case .copy: return tr("Copy")
+        case .showFile: return tr("Show File")
         }
     }
 
     // -- Staying Awake
 
     @ViewBuilder private func awake(_ state: SettingsState) -> some View {
-        title("Staying Awake", "What happens while an agent works or a timer runs.")
+        title(tr("Staying Awake"), tr("What happens while an agent works or a timer runs."))
         outcomes(state)
-        section("While an agent works")
+        section(tr("While an agent works"))
         box {
-            row("Keep the display on", "Otherwise it turns off as usual while the Mac stays awake.") {
-                Switch("Keep the display on", settings.keepDisplayOn) { model.setKeepDisplayOn($0) }
+            row(tr("Keep the display on"), tr("Otherwise it turns off as usual while the Mac stays awake.")) {
+                Switch(tr("Keep the display on"), settings.keepDisplayOn) { model.setKeepDisplayOn($0) }
             }
             row(
-                "Keep awake with the lid closed", "Experimental. Give a closed Mac air: it gets warm.", first: false
+                tr("Keep awake with the lid closed"), tr("Experimental. Give a closed Mac air: it gets warm."), first: false
             ) {
-                Switch("Keep awake with the lid closed", settings.closedLid) { model.setClosedLid($0) }
+                Switch(tr("Keep awake with the lid closed"), settings.closedLid) { model.setClosedLid($0) }
             }
             row(
-                "When the last agent is done, let the Mac sleep",
-                "Leave a gap if you often send the next task right after.", first: false
+                tr("When the last agent is done, let the Mac sleep"),
+                tr("Leave a gap if you often send the next task right after."), first: false
             ) {
                 Choice(
-                    title: "Sleep delay", value: settings.waitMinutes,
-                    options: [(0, "Right away"), (5, "After 5 min"), (15, "After 15 min"), (30, "After 30 min")],
+                    title: tr("Sleep delay"), value: settings.waitMinutes,
+                    options: [(0, tr("Right away")), (5, tr("After 5 min")), (15, tr("After 15 min")), (30, tr("After 30 min"))],
                     set: model.setWaitMinutes)
             }
         }
         .disabled(!canChange)
-        section("Battery and heat")
         box {
-            row("Let the Mac sleep when the battery is at", "It goes on when you connect the charger.") {
+            row(tr("Play a sound when the lid closes"), tr("It tells you that the Mac stays awake. No sound: it goes to sleep.")) {
                 Choice(
-                    title: "Battery limit", value: settings.lowBatteryPercent,
+                    title: tr("Play a sound when the lid closes"), value: model.preferences.lidSound,
+                    options: Preferences.lidSounds.map { ($0, $0) } + [("", tr("No sound"))], set: model.setLidSound)
+            }
+            .disabled(!settings.closedLid)
+            row(
+                tr("When every agent is done, run a shortcut"), tr("One of your own from the Shortcuts app, two minutes later."),
+                first: false
+            ) {
+                Choice(
+                    title: tr("When every agent is done, run a shortcut"), value: model.preferences.afterwards,
+                    options: automations) { model.preferences.afterwards = $0 }
+            }
+        }
+        .padding(.top, 10)
+        section(tr("Battery and heat"))
+        box {
+            row(tr("Let the Mac sleep when the battery is at"), tr("It goes on when you connect the charger.")) {
+                Choice(
+                    title: tr("Battery limit"), value: settings.lowBatteryPercent,
                     options: [5, 10, 20, 30, 50].map { ($0, "\($0)%") }, set: model.setLowBattery)
             }
-            row("Only stay awake while charging", "On battery, your Mac sleeps as if no agent worked.", first: false) {
-                Switch("Only stay awake while charging", settings.onlyWhileCharging) { model.setOnlyWhileCharging($0) }
+            row(tr("Only stay awake while charging"), tr("On battery, your Mac sleeps as if no agent worked."), first: false) {
+                Switch(tr("Only stay awake while charging"), settings.onlyWhileCharging) { model.setOnlyWhileCharging($0) }
             }
         }
         .disabled(!canChange)
-        foot("When macOS reports critical heat, the Mac may always sleep. This cannot be turned off.")
+        foot(tr("When macOS reports critical heat, the Mac may always sleep. This cannot be turned off."))
+    }
+
+    private var automations: [(String, String)] {
+        let chosen = model.preferences.afterwards
+        let names = model.automations + (chosen.isEmpty || model.automations.contains(chosen) ? [] : [chosen])
+        return [("", tr("None"))] + names.map { ($0, $0.count > 28 ? $0.prefix(27) + "…" : $0) }
     }
 
     /// The tool is there and understands this app.
@@ -374,33 +413,41 @@ public struct SettingsView: View {
 
     @ViewBuilder private var alerts: some View {
         let preferences = model.preferences
-        title("Menu Bar and Alerts", "What you see of Agent Awake, and when it speaks up.")
-        section("Menu bar", first: true)
+        title(tr("Menu Bar and Alerts"), tr("What you see of Agent Awake, and when it speaks up."))
+        section(tr("Menu bar"), first: true)
         box {
-            row("Next to the icon") {
+            row(tr("Next to the icon")) {
                 Choice(
-                    title: "Next to the icon", value: preferences.iconText,
+                    title: tr("Next to the icon"), value: preferences.iconText,
                     options: Preferences.IconText.allCases.map { ($0, $0.title) }) { preferences.iconText = $0 }
             }
-            row("Open at login", first: false) {
-                Switch("Open at login", model.opensAtLogin) { model.setOpensAtLogin($0) }
+            row(tr("Panel colours"), first: false) {
+                Choice(
+                    title: tr("Panel colours"), value: preferences.look,
+                    options: Preferences.Look.allCases.map { ($0, $0.title) }) { preferences.look = $0 }
+            }
+            row(tr("Open at login"), first: false) {
+                Switch(tr("Open at login"), model.opensAtLogin) { model.setOpensAtLogin($0) }
             }
         }
-        section("Notifications")
+        section(tr("Notifications"))
         box {
-            news("All agents are done", "So you can come back or close the lid.", \.tellWhenDone, first: true)
-            news("Battery or heat let the Mac sleep", "An agent was still working.", \.tellPower)
-            news("An agent stopped reporting", "Its hooks were removed, or it waits for your OK.", \.tellSilent)
+            news(tr("An agent is waiting for you"), tr("It needs an approval or an answer. Claude Code only, so far."), \.tellWaiting, first: true)
+            news(tr("All agents are done"), tr("So you can come back or close the lid."), \.tellWhenDone)
+            news(tr("An agent has no connection"), tr("Asks its service once a minute while it works, without your account."), \.tellOffline)
+            news(tr("What happened while you were away"), tr("When you come back after 10 minutes or more."), \.tellSummary)
+            news(tr("Battery or heat let the Mac sleep"), tr("An agent was still working."), \.tellPower)
+            news(tr("An agent stopped reporting"), tr("Its hooks were removed, or it waits for your OK."), \.tellSilent)
         }
-        foot("macOS asks for permission the first time you turn one on.")
-        section("Keyboard shortcuts")
+        foot(tr("macOS asks for permission the first time you turn one on."))
+        section(tr("Keyboard shortcuts"))
         box {
-            row("Show the panel") { shortcut("Show the panel", .panel, preferences.panelShortcut) }
-            row("Start or stop a one hour timer", first: false) {
-                shortcut("Start or stop a one hour timer", .timer, preferences.timerShortcut)
+            row(tr("Show the panel")) { shortcut(tr("Show the panel"), .panel, preferences.panelShortcut) }
+            row(tr("Start or stop a one hour timer"), first: false) {
+                shortcut(tr("Start or stop a one hour timer"), .timer, preferences.timerShortcut)
             }
         }
-        foot("Press ⌫ while recording to remove a shortcut.")
+        foot(tr("Press ⌫ while recording to remove a shortcut."))
     }
 
     private func news(
@@ -413,10 +460,10 @@ public struct SettingsView: View {
 
     private func shortcut(_ title: String, _ use: Model.ShortcutUse, _ value: Shortcut?) -> some View {
         let active = recording.wrappedValue == use
-        return Button(active ? "Press keys…" : value?.title ?? "Record") { recording.wrappedValue = active ? nil : use }
+        return Button(active ? tr("Press keys…") : value?.title ?? tr("Record")) { recording.wrappedValue = active ? nil : use }
             .buttonStyle(KeyButton(active: active))
             .accessibilityLabel(title)
-            .accessibilityValue(value?.title ?? "None")
+            .accessibilityValue(value?.title ?? tr("None"))
             .background { if active { KeyReader { heard($0, for: use) } } }
     }
 
@@ -439,69 +486,69 @@ public struct SettingsView: View {
 
     @ViewBuilder private var updates: some View {
         let newer = model.newerVersion
-        title("Updates")
+        title(tr("Updates"))
         HStack(spacing: 22) {
             Image(nsImage: Icon.tile(.awake, size: 64)).shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(newer.map { "Version \($0) is available" } ?? "Agent Awake \(model.appVersion)")
+                Text(newer.map { tr("Version %@ is available", $0) } ?? "Agent Awake \(model.appVersion)")
                     .font(.system(size: 18, weight: .bold))
-                Text(newer != nil ? "You have \(model.appVersion)" : versionNote)
+                Text(newer != nil ? tr("You have %@", model.appVersion) : versionNote)
                     .font(.system(size: 14)).foregroundColor(palette.muted)
             }
             Spacer(minLength: 0)
             if newer != nil {
-                Button("Open Download Page") { model.openDownloadPage() }.buttonStyle(FillButton(.main))
+                Button(tr("Open Download Page")) { model.openDownloadPage() }.buttonStyle(FillButton(.main))
             } else {
-                Button("Check Now") { model.checkForUpdate() }.buttonStyle(FillButton()).disabled(model.checkingForUpdate)
+                Button(tr("Check Now")) { model.checkForUpdate() }.buttonStyle(FillButton()).disabled(model.checkingForUpdate)
             }
         }
         .padding(EdgeInsets(top: 14, leading: 0, bottom: 18, trailing: 0))
         box {
-            row("Look for new versions once a day", "Asks GitHub for the newest version number. Sends nothing about you.") {
-                Switch("Look for new versions once a day", model.preferences.checksDaily) {
+            row(tr("Look for new versions once a day"), tr("Asks GitHub for the newest version number. Sends nothing about you.")) {
+                Switch(tr("Look for new versions once a day"), model.preferences.checksDaily) {
                     model.preferences.checksDaily = $0
                     if $0 { model.checkForUpdate() }
                 }
             }
         }
-        foot("This build has no Apple signature, so it cannot replace itself. You download the new one.")
+        foot(tr("This build has no Apple signature, so it cannot replace itself. You download the new one."))
         if model.toolIsOutdated {
-            section("Installed tool")
+            section(tr("Installed tool"))
             box {
-                row("The tool is older than the app", "Your agents still use the older one.") {
-                    Button("Update the Tool") { model.updateTool() }.buttonStyle(FillButton(.main))
+                row(tr("The tool is older than the app"), tr("Your agents still use the older one.")) {
+                    Button(tr("Update the Tool")) { model.updateTool() }.buttonStyle(FillButton(.main))
                 }
             }
         }
     }
 
     private var versionNote: String {
-        if model.checkingForUpdate { return "Asking GitHub…" }
+        if model.checkingForUpdate { return tr("Asking GitHub…") }
         if !model.updateNote.isEmpty { return model.updateNote }
-        return model.preferences.newestVersion == nil ? "Not checked yet" : "This is the newest version"
+        return model.preferences.newestVersion == nil ? tr("Not checked yet") : tr("This is the newest version")
     }
 
     // -- Advanced
 
     @ViewBuilder private var advanced: some View {
-        title("Advanced")
+        title(tr("Advanced"))
         box {
-            row("Log", "What happened and when. No prompts, no commands.") {
-                Button("Show") { model.showLog() }.buttonStyle(FillButton())
+            row(tr("Log"), tr("What happened and when. No prompts, no commands.")) {
+                Button(tr("Show")) { model.showLog() }.buttonStyle(FillButton())
             }
         }
         .padding(.top, 12)
-        section("Start over")
+        section(tr("Start over"))
         box {
-            row("Reset all settings", "Your agents stay set up.") {
-                Button("Reset…") { model.resetSettings() }.buttonStyle(FillButton())
+            row(tr("Reset all settings"), tr("Your agents stay set up.")) {
+                Button(tr("Reset…")) { model.resetSettings() }.buttonStyle(FillButton())
             }
             row(
-                "Remove Agent Awake from this Mac", "Takes out every hook and the watchdog. Your own hooks stay.",
+                tr("Remove Agent Awake from this Mac"), tr("Takes out every hook and the watchdog. Your own hooks stay."),
                 first: false
             ) {
-                Button("Remove…") { model.removeEverything() }.buttonStyle(FillButton(.risky))
+                Button(tr("Remove…")) { model.removeEverything() }.buttonStyle(FillButton(.risky))
             }
         }
         .disabled(!canChange)
@@ -650,7 +697,7 @@ private struct KeyReader: NSViewRepresentable {
     static func dismantleNSView(_ view: Reader, coordinator: ()) { view.removeFromSuperview() }
 }
 
-/// The small Mac in "With your settings".
+/// The small Mac in tr("With your settings").
 private struct MiniLaptop: View {
     let awake: Bool
     let shut: Bool
@@ -685,6 +732,16 @@ private struct MiniLaptop: View {
         }
         .frame(width: 58, height: 40)
         .accessibilityHidden(true)
+    }
+}
+
+private struct Globe: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addEllipse(in: CGRect(x: 1.8, y: 1.8, width: 12.4, height: 12.4))
+        path.addEllipse(in: CGRect(x: 5.2, y: 1.8, width: 5.6, height: 12.4))
+        path.addLines([CGPoint(x: 1.8, y: 8), CGPoint(x: 14.2, y: 8)])
+        return path
     }
 }
 

@@ -89,6 +89,7 @@ def handle_hook(
                 folder = leases.folder_name(where)
                 if not leases.touch_lease(agent, session, engine.State.load().boot, parent, started, folder):
                     return
+                leases.note_activity(agent, session, event, payload, started)
                 if event in ("PreToolUse", "PostToolUse") and leases.is_background_bash(payload):
                     leases.note_background_call(agent, session, event)
         except engine.LockBusy:

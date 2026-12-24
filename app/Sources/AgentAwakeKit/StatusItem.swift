@@ -11,6 +11,7 @@ public final class StatusItem: NSObject, NSWindowDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let panel = Panel()
     private var subscription: AnyCancellable?
+    private var lookSubscription: AnyCancellable?
     private var outsideClicks: Any?
     private var closedAt: ContinuousClock.Instant?
 
@@ -19,7 +20,7 @@ public final class StatusItem: NSObject, NSWindowDelegate {
         super.init()
 
         let view = NSHostingView(
-            rootView: PanelView(model: model).modifier(PanelBackground()).background(
+            rootView: PanelView(model: model).modifier(PanelGlass()).padding(PanelGlass.margins).background(
                 GeometryReader { proxy in
                     Color.clear
                         .onAppear { self.resize(proxy.size) }
@@ -27,6 +28,7 @@ public final class StatusItem: NSObject, NSWindowDelegate {
                 }))
         view.sizingOptions = []
         panel.contentView = view
+        panel.pressedBeside = { [weak self] in self?.close() }
         panel.delegate = self
 
         item.button?.target = self
@@ -35,11 +37,12 @@ public final class StatusItem: NSObject, NSWindowDelegate {
         item.button?.imagePosition = .imageLeading
         item.button?.font = .monospacedDigitSystemFont(ofSize: 0, weight: .regular)
         subscription = model.$state.sink { [weak self] state in self?.show(state) }
+        lookSubscription = model.preferences.$look.sink { [weak self] look in self?.panel.appearance = look.appearance }
     }
 
     private func show(_ state: PanelState) {
         guard let button = item.button else { return }
-        button.image = Icon.image(state.look)
+        button.image = Icon.image(state.icon)
         button.title = state.menuBarText.isEmpty ? "" : " " + state.menuBarText
         button.setAccessibilityLabel("agent-awake: \(state.title)")
         button.toolTip = [state.title, state.detail].filter { !$0.isEmpty }.joined(separator: "\n")
@@ -64,15 +67,15 @@ public final class StatusItem: NSObject, NSWindowDelegate {
             menu.addItem(entry)
         }
         let (model, state) = (model, model.state)
-        add("Settings…", ",") { model.show(.overview) }
-        add("Agents…") { model.show(.agents) }
+        add(tr("Settings…"), ",") { model.show(.overview) }
+        add(tr("Agents…")) { model.show(.agents) }
         menu.addItem(.separator())
-        add(state.enabled ? "Turn Off" : "Turn On", enabled: state.ready) { model.setEnabled(!state.enabled) }
-        add(state.chip == .hour ? "Stop the Timer" : "Stay Awake for 1 Hour", enabled: state.ready) {
+        add(state.enabled ? tr("Turn Off") : tr("Turn On"), enabled: state.ready) { model.setEnabled(!state.enabled) }
+        add(state.chip == .hour ? tr("Stop the Timer") : tr("Stay Awake for 1 Hour"), enabled: state.ready) {
             model.press(.hour)
         }
         menu.addItem(.separator())
-        add("Quit") { model.quit() }
+        add(tr("Quit")) { model.quit() }
         // With a menu of its own the icon would open it on every click, so it has one only for this moment.
         item.menu = menu
         item.button?.performClick(nil)
@@ -121,18 +124,19 @@ public final class StatusItem: NSObject, NSWindowDelegate {
         frame.origin.y += frame.height - size.height  // the top edge stays under the menu bar
         frame.size = size
         panel.setFrame(frame, display: true)
-        panel.invalidateShadow()
     }
 
     /// Under the icon, inside the screen the icon is on. A crowded menu bar has no room for every icon;
     /// for one that is not shown, the panel goes to the top right corner instead.
     private func place() {
-        let size = panel.frame.size
+        // The window is larger than the panel one sees: it has room for the shadow.
+        let size = panel.frame.size, side = PanelGlass.margins.leading, above = PanelGlass.margins.top
+        let width = size.width - 2 * side
         if let icon = visibleIcon, let screen = NSScreen.screens.first(where: { $0.frame.intersects(icon) }) {
-            let x = min(max(icon.minX, screen.frame.minX + 8), screen.frame.maxX - size.width - 8)
-            panel.setFrameOrigin(NSPoint(x: x, y: icon.minY - 5 - size.height))
+            let x = min(max(icon.minX, screen.frame.minX + 8), screen.frame.maxX - width - 8)
+            panel.setFrameOrigin(NSPoint(x: x - side, y: icon.minY - 5 - size.height + above))
         } else if let screen = NSScreen.main?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: screen.maxX - size.width - 8, y: screen.maxY - 5 - size.height))
+            panel.setFrameOrigin(NSPoint(x: screen.maxX - width - 8 - side, y: screen.maxY - 5 - size.height + above))
         }
     }
 
@@ -148,16 +152,30 @@ public final class StatusItem: NSObject, NSWindowDelegate {
 private final class Panel: NSPanel {
     init() {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 320, height: 434), styleMask: [.borderless, .nonactivatingPanel],
+            contentRect: NSRect(x: 0, y: 0, width: 428, height: 500), styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: true)
         level = .popUpMenu
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        hasShadow = false  // the panel draws its own, or it would be cut off square under the glass
         isReleasedWhenClosed = false
         animationBehavior = .utilityWindow
         collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         title = "agent-awake"
+    }
+
+    var pressedBeside: () -> Void = {}
+
+    /// A click on the shadow is a click outside.
+    override func sendEvent(_ event: NSEvent) {
+        let edge = PanelGlass.margins
+        if event.type == .leftMouseDown || event.type == .rightMouseDown {
+            let seen = NSRect(
+                x: edge.leading, y: edge.bottom, width: frame.width - edge.leading - edge.trailing,
+                height: frame.height - edge.top - edge.bottom)
+            if !seen.contains(event.locationInWindow) { return pressedBeside() }
+        }
+        super.sendEvent(event)
     }
 
     override var canBecomeKey: Bool { true }  // for typing a time, and for Esc

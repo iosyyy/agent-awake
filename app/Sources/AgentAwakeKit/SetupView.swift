@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The window of the first start: choose the agents, do what only you can do, done.
@@ -22,28 +23,28 @@ public struct SetupView: View {
             Image(nsImage: Icon.image(state.step == .done ? .awake : .sleep, size: 40)).renderingMode(.template)
             switch state.step {
             case .choose:
-                words("Which agents do you use?", "Agent Awake adds a hook to each, so it knows when they work.")
+                words(tr("Which agents do you use?"), tr("Agent Awake adds a hook to each, so it knows when they work."))
                 agents
-                button(state.working ? "Installing…" : "Install") { model.install() }.disabled(!state.canInstall)
-                link(model.copied ? "Copied. Paste it into your agent" : "Copy a prompt for my agent instead") {
+                button(state.working ? tr("Installing…") : tr("Install")) { model.install() }.disabled(!state.canInstall)
+                link(model.copied ? tr("Copied. Paste it into your agent") : tr("Copy a prompt for my agent instead")) {
                     model.copyPrompt()
                 }
             case .olderSetup:
                 words(
-                    "An older setup is in the way",
-                    "Two copies would work against each other. The older hooks are backed up first.")
-                button(state.working ? "Installing…" : "Replace the Older Setup…") { model.replaceOlderSetup() }
+                    tr("An older setup is in the way"),
+                    tr("Two copies would work against each other. The older hooks are backed up first."))
+                button(state.working ? tr("Installing…") : tr("Replace the Older Setup…")) { model.replaceOlderSetup() }
                     .disabled(state.working)
             case .oneStep(_, let title, let text, let command):
-                words("One step in \(title)", text)
+                words(tr("One step in %@", title), tr(text))
                 if !command.isEmpty { box { commandText(command) } }
-                button(command.isEmpty ? "Open \(title)" : model.copied ? "Copied" : "Copy the Command") {
+                button(command.isEmpty ? tr("Open %@", title) : model.copied ? tr("Copied") : tr("Copy the Command")) {
                     model.helpWithTheStep()
                 }
-                if state.moreSteps { link("Do this later") { model.doTheStepLater() } }
+                if state.moreSteps { link(tr("Do this later")) { model.doTheStepLater() } }
             case .done:
-                words("You are all set", "Your Mac stays awake while an agent works.")
-                button("Done", action: close)
+                words(tr("You are all set"), tr("Your Mac stays awake while an agent works."))
+                button(tr("Done"), action: close)
             }
             dots
         }
@@ -100,7 +101,7 @@ public struct SetupView: View {
                     HStack {
                         Text(row.title).lineLimit(1)
                         Spacer(minLength: 8)
-                        if !row.found { Text("Not on this Mac").foregroundColor(palette.muted) }
+                        if !row.found { Text(tr("Not on this Mac")).foregroundColor(palette.muted) }
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -135,7 +136,7 @@ public struct SetupView: View {
         }
         .padding(.top, 16)
         .accessibilityElement()
-        .accessibilityLabel("Step \(state.dot + 1) of 3")
+        .accessibilityLabel(tr("Step %ld of 3", state.dot + 1))
     }
 }
 
@@ -160,9 +161,15 @@ private struct BigButton: ButtonStyle {
 public final class SetupWindow: NSObject, NSWindowDelegate {
     private let model: SetupModel
     private var window: NSWindow?
+    private var subscription: AnyCancellable?
 
-    public init(tool: Tool, finished: @escaping () -> Void) {
+    public init(tool: Tool, language: Language, finished: @escaping () -> Void) {
         model = SetupModel(tool: tool, finished: finished)
+        super.init()
+        subscription = language.$choice.dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+            self?.model.objectWillChange.send()
+            self?.window?.title = tr("Agent Awake Setup")
+        }
     }
 
     public var isOpen: Bool { window != nil }
@@ -175,7 +182,7 @@ public final class SetupWindow: NSObject, NSWindowDelegate {
             let view = SetupView(model: model) { [weak self] in self?.window?.close() }
             let host = WholeWindow(
                 rootView: AnyView(
-                    view.background(PanelBackground.Fill()).background(
+                    view.background(WindowBackground.Fill()).background(
                         GeometryReader { proxy in
                             Color.clear
                                 .onAppear { self.resize(proxy.size) }
@@ -184,7 +191,7 @@ public final class SetupWindow: NSObject, NSWindowDelegate {
             host.sizingOptions = []
             window.contentView = host
             window.setContentSize(host.fittingSize)
-            window.title = "Agent Awake Setup"
+            window.title = tr("Agent Awake Setup")
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.standardWindowButton(.miniaturizeButton)?.isHidden = true

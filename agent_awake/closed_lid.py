@@ -4,7 +4,10 @@ The switch outlives the program that set it, so a marker file is written before 
 only after it is off. Whoever finds the marker without a reason to stay awake turns the switch off: a hook,
 the watchdog (launchd starts it again when it dies) or `uninstall`. A restart of the Mac clears the switch too.
 
-macOS uses the same switch for a closed Mac with an external display. Turning it off there would put the
+macOS's power daemon writes the same switch: it clears it a few seconds after the lid was opened, and when
+an external display is unplugged. So while it is wanted, the watchdog sets it again every other second.
+
+macOS uses the switch for a closed Mac with an external display, too. Turning it off there would put the
 Mac to sleep under the user's hands, so with an external display connected it is left alone, and one of
 ours is turned off once the display is gone."""
 
@@ -16,7 +19,7 @@ import os
 from . import clock, lid, paths
 from .log import log
 
-CHECK_SECONDS = 50  # macOS may turn the switch back: set it again this often
+CHECK_SECONDS = 50  # how often a pass sets the switch again; the watchdog does it far more often
 
 
 def _marker():
@@ -28,11 +31,15 @@ def is_on() -> bool:
     return _marker().exists()
 
 
-def _from_another_boot(boot: str) -> bool:
+def _marked_boot() -> str:
     try:
-        marked = json.loads(_marker().read_text(encoding="utf-8"))["boot"]
+        return json.loads(_marker().read_text(encoding="utf-8"))["boot"]
     except (OSError, ValueError, KeyError, TypeError):
-        return False  # in doubt it is from now
+        return ""
+
+
+def _from_another_boot(boot: str) -> bool:
+    marked = _marked_boot()  # in doubt it is from now
     return bool(boot and marked and marked != boot)
 
 
@@ -40,9 +47,10 @@ def turn_on(boot: str) -> str:
     """Returns what went wrong, or an empty string."""
     was_on = is_on()
     try:
-        tmp = _marker().with_suffix(".tmp")
-        tmp.write_text(json.dumps({"boot": boot}), encoding="utf-8")
-        os.replace(tmp, _marker())
+        if not (boot and _marked_boot() == boot):
+            tmp = _marker().with_suffix(".tmp")
+            tmp.write_text(json.dumps({"boot": boot}), encoding="utf-8")
+            os.replace(tmp, _marker())
     except OSError as exc:
         return f"could not write {_marker().name}: {exc}"  # without the marker nobody would turn it off
     try:
@@ -74,6 +82,7 @@ def turn_off(boot: str, even_docked: bool) -> bool:
 
 def align(state, wanted: bool) -> None:
     """Bring the switch in line. `state` is the engine's; called with the session lock held."""
+    state.lid_wanted = wanted
     if not wanted:
         state.lid_checked_at, state.lid_problem = -1e18, ""
         turn_off(state.boot, even_docked=False)

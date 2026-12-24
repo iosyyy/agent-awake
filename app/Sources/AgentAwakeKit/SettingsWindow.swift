@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Holds the settings window: the pages on the left go up to its top edge, as in the design.
@@ -8,7 +9,15 @@ public final class SettingsWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     static let size = NSSize(width: 780, height: 600)
 
-    public init(model: Model) { self.model = model }
+    private var subscription: AnyCancellable?
+
+    public init(model: Model) {
+        self.model = model
+        super.init()
+        subscription = model.language.$choice.dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+            self?.window?.title = tr("Agent Awake Settings")
+        }
+    }
 
     public func open() {
         if window == nil {
@@ -19,7 +28,7 @@ public final class SettingsWindow: NSObject, NSWindowDelegate {
             host.sizingOptions = []
             window.contentView = host
             window.setContentSize(Self.size)
-            window.title = "Agent Awake Settings"
+            window.title = tr("Agent Awake Settings")
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.standardWindowButton(.zoomButton)?.isHidden = true

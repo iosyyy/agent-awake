@@ -10,8 +10,9 @@ final class Delegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let tool = Tool()
-        let model = Model(tool: tool, preferences: Preferences())
-        let setup = SetupWindow(tool: tool) { model.refresh() }
+        let language = Language()  // first of all: every text goes through it
+        let model = Model(tool: tool, preferences: Preferences(), language: language)
+        let setup = SetupWindow(tool: tool, language: language) { model.refresh() }
         let settings = SettingsWindow(model: model)
         let statusItem = StatusItem(model: model)
         model.openSetup = {
@@ -23,6 +24,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
             settings.open()
         }
         model.openPanel = { statusItem.toggle() }
+        model.closePanel = { statusItem.close() }
         model.registerShortcuts()
         (self.model, self.setup, self.settings, self.statusItem) = (model, setup, settings, statusItem)
         NSApp.mainMenu = menu()

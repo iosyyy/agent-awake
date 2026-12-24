@@ -47,7 +47,7 @@ import Testing
             try "\(on)\n".write(to: home.appendingPathComponent("bin/\(name)"), atomically: true, encoding: .utf8)
         }
         let defaults = try #require(UserDefaults(suiteName: "agent-awake-tests-\(UUID().uuidString)"))
-        model = Model(tool: tool, preferences: Preferences(defaults))
+        model = Model(tool: tool, preferences: Preferences(defaults), language: Language(texts: Texts(), domain: nil))
         for _ in 0..<100 where model.report == nil { try await Task.sleep(for: .milliseconds(20)) }
     }
 

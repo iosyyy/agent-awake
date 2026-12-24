@@ -175,7 +175,7 @@ class TestConfigCommand(Base):
 
 
 class TestRepository(unittest.TestCase):
-    def test_no_personal_paths_or_chinese_outside_the_chinese_readme(self):
+    def test_no_personal_paths_and_chinese_only_in_translations(self):
         files = subprocess.run(
             ["git", "ls-files", "-co", "--exclude-standard"], cwd=REPO, capture_output=True, text=True
         )
@@ -188,5 +188,5 @@ class TestRepository(unittest.TestCase):
             picture = path.suffix == ".png"  # only its metadata is text
             text = path.read_bytes().decode("latin-1") if picture else path.read_text(encoding="utf-8")
             self.assertNotRegex(text, r"/Users/(?!you\b)[A-Za-z]", name)
-            if name != "README.zh-CN.md":
+            if name != "README.zh-CN.md" and not name.startswith("app/Languages/"):
                 self.assertNotRegex(text, r"[\u4e00-\u9fff]", name)

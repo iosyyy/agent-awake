@@ -13,19 +13,23 @@ public final class Model: ObservableObject {
     @Published public private(set) var history = History()
     @Published public private(set) var toolIsOutdated = false
     @Published public private(set) var busyAgents: Set<String> = []
+    @Published public private(set) var panelOpen = false
+    @Published public private(set) var automations: [String] = []
     @Published public private(set) var checkingForUpdate = false
-    @Published public private(set) var updateNote = ""
+    @Published private var updateAnswer: Updates.Answer?
     @Published public var page = Page.overview
     @Published public private(set) var opensAtLogin = false
     @Published public var choosingTime = false
     @Published public var chosenTime = Date()
 
     public let preferences: Preferences
+    public let language: Language
     public let appVersion: String
     private let tool: Tool?
     public var openSetup: () -> Void = {}
     public var openPanel: () -> Void = {}
     public var openSettings: () -> Void = {}
+    public var closePanel: () -> Void = {}
     private let shortcuts = Shortcuts()
     private var subscriptions: Set<AnyCancellable> = []
     private var answered: Report?  // what the tool said last; `report` is that with the pending changes on top
@@ -38,7 +42,15 @@ public final class Model: ObservableObject {
     private var refreshing = false
     private var refreshAgain = false
     private var failed = false
-    private var panelOpen = false
+    private var noticed = PanelState.Noticed()
+    private var finished = Finished()
+    private var away = Away()
+    private var quiet = Quiet()
+    private var waiting = Waiting()
+    private var leftWith: Surroundings.Moment?
+    private var holding: NSObjectProtocol?
+    private lazy var connection = Connection()
+    private var lid: LidWatch?
     private var settingsOpen = false
     private var lastRefresh: ContinuousClock.Instant?  // not Date: the wall clock can be set back
     private var lastCommand: Task<Void, Never>?
@@ -55,9 +67,10 @@ public final class Model: ObservableObject {
     /// Shows a fixed state; for drawing the panel and the settings to files.
     public init(
         fixed state: PanelState, choosingTime: Date? = nil, report: Report? = nil, history: History = History(),
-        preferences: Preferences, appVersion: String = "0.1.0"
+        preferences: Preferences, language: Language, appVersion: String = "0.1.0"
     ) {
         tool = nil
+        self.language = language
         self.preferences = preferences
         self.appVersion = appVersion
         self.state = state
@@ -67,8 +80,9 @@ public final class Model: ObservableObject {
         chosenTime = choosingTime ?? Date()
     }
 
-    public init(tool: Tool, preferences: Preferences) {
+    public init(tool: Tool, preferences: Preferences, language: Language) {
         self.tool = tool
+        self.language = language
         self.preferences = preferences
         appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         opensAtLogin = SMAppService.mainApp.status == .enabled
@@ -76,7 +90,14 @@ public final class Model: ObservableObject {
             .store(in: &subscriptions)
         // The views watch the model; what they show from the preferences has to reach them through it.
         preferences.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &subscriptions)
+        language.$choice.dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+            self?.objectWillChange.send()
+            self?.showReport()
+            self?.refresh()  // also when the state is a failure, which is worded there
+        }
+        .store(in: &subscriptions)
         refresh()
+        lid = LidWatch { [weak self] sleeps in self?.lidClosed(sleeps: sleeps) }
         let ticker = Foundation.Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -87,9 +108,10 @@ public final class Model: ObservableObject {
 
     /// Every 5 seconds: count down locally, and ask the tool again now and then (often while the panel is open).
     private func tick() {
+        notice()
         showReport()
         if leases == nil { watchLeases() }
-        let due: Duration = .seconds(panelOpen || settingsOpen ? 4 : 30)
+        let due: Duration = .seconds(panelOpen || settingsOpen || someoneWaits ? 4 : 30)
         if lastRefresh.map({ $0.duration(to: .now) >= due }) ?? true { refresh() }
         let day: TimeInterval = 24 * 3600
         if preferences.checksDaily, preferences.checkedAt.map({ abs($0.timeIntervalSinceNow) >= day }) ?? true {
@@ -97,10 +119,13 @@ public final class Model: ObservableObject {
         }
     }
 
+    /// An answer shows in the report before any file changes, so look often enough to notice.
+    private var someoneWaits: Bool { lastReport?.working.contains { !$0.waiting.isEmpty } ?? false }
+
     /// `state` can also say that the tool did not answer; that is not to be painted over.
     private func showReport() {
         guard let report, !failed else { return }
-        show(PanelState(report, iconText: preferences.iconText))
+        show(PanelState(report, noticed, iconText: preferences.iconText))
     }
 
     /// Agents that start or stop change this folder, so the icon follows at once.
@@ -157,10 +182,10 @@ public final class Model: ObservableObject {
                 } catch is Tool.OtherVersion {
                     answer.outdated = true
                     answer.failure = PanelState(
-                        failure: "Update needed", detail: "The tool is older than the app", step: .updateTool)
+                        failure: tr("Update needed"), detail: tr("The tool is older than the app"), step: .updateTool)
                     answer.report = try? tool.setUpReport()
                 } catch {
-                    answer.failure = PanelState(failure: "No answer from agent-awake", detail: "Trying again")
+                    answer.failure = PanelState(failure: tr("No answer from agent-awake"), detail: tr("Trying again"))
                 }
             }
             await self.finish(answer, settled)
@@ -185,6 +210,14 @@ public final class Model: ObservableObject {
         if answer.report == nil && pending.contains(where: { !$0.ended }) { return }  // it is being changed right now
         if let new = answer.report, answer.failure == nil {
             if let lastReport, busyAgents.isEmpty { tell(News.between(lastReport, new)) }
+            if new.settings.enabled {
+                let before = lastReport?.working ?? []
+                finished.update(before, new.working, now: Date())
+                if new.working.isEmpty, before.contains(where: Finished.wasGivenUp) { quiet.forget() }
+            } else {
+                finished = Finished()
+            }
+            noticed.finished = finished.agents
             lastReport = new
         }
         answered = answer.report
@@ -212,6 +245,9 @@ public final class Model: ObservableObject {
             case .done: wanted = preferences.tellWhenDone
             case .letSleep: wanted = preferences.tellPower
             case .silent: wanted = preferences.tellSilent
+            case .waiting: wanted = preferences.tellWaiting
+            case .offline: wanted = preferences.tellOffline
+            case .back: wanted = preferences.tellSummary
             }
             if wanted { Alerts.tell(item) }
         }
@@ -255,7 +291,7 @@ public final class Model: ObservableObject {
         guard let problem else { return }
         pending.removeAll { $0.id == id }
         showChanges()
-        Task { explain("agent-awake could not do that", problem) }
+        Task { explain(tr("agent-awake could not do that"), problem) }
     }
 
     private func perform(_ arguments: [String]) { perform({ try $0.run(arguments) }) }
@@ -333,8 +369,8 @@ public final class Model: ObservableObject {
 
     public func replaceOlderSetup(_ id: String) {
         let sure = Self.ask(
-            "Replace the older setup?", "Two copies would work against each other. The older hooks are backed up first.",
-            ["Replace", "Cancel"])
+            tr("Replace the older setup?"), tr("Two copies would work against each other. The older hooks are backed up first."),
+            [tr("Replace"), tr("Cancel")])
         if sure == 0 { change(id, ["install", "--agent", id, "--replace-other-copy"]) }
     }
 
@@ -361,7 +397,7 @@ public final class Model: ObservableObject {
         if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.openai.codex") {
             NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
         } else {
-            alert("The Codex app is not on this Mac", "In Terminal, run codex, type /hooks and trust the hooks.")
+            alert(tr("The Codex app is not on this Mac"), tr("In Terminal, run codex, type /hooks and trust the hooks."))
         }
     }
 
@@ -379,6 +415,97 @@ public final class Model: ObservableObject {
         }
     }
 
+    // -- what goes on over time
+
+    private func notice() {
+        let now = Date(), idle = Surroundings.idleTime
+        let left = away.update(idle: idle, now: now)
+        if let left {
+            userIsBack(left, now)
+            finished.userIsBack(now: now)
+        }
+        if away.lastSeen.map({ now.timeIntervalSince($0) < Away.recent }) ?? false { leftWith = Surroundings.Moment() }
+        finished.expire(now: now, away: away.isAway(now: now))
+        guard let lastReport, !failed, lastReport.settings.enabled else {
+            quiet.forget()
+            holdForAutomation()
+            noticed.offline = []
+            return
+        }
+        let working = lastReport.working
+        if let waiting = waiting.update(working.filter { !$0.waiting.isEmpty }, now: now) { tell([.waiting(waiting)]) }
+        if quiet.update(working: !working.isEmpty, now: now) { runAutomation() }
+        holdForAutomation()
+
+        let before = noticed.offline
+        noticed.offline = connection.offline(Set(working.map(\.agent)), asking: preferences.tellOffline, now: now)
+        if before.isEmpty, let agent = working.first(where: { noticed.offline.contains($0.agent) }) {
+            tell([.offline(agent: agent.title)])
+        }
+        noticed.finished = finished.agents
+    }
+
+    private func userIsBack(_ left: Date, _ now: Date) {
+        guard preferences.tellSummary, let leftWith else { return }
+        let done = finished.since(left), working = lastReport?.working.count ?? 0
+        guard done + working > 0 else { return }
+        let summary = Summary(
+            away: Int(now.timeIntervalSince(left)), done: done, working: working, slept: leftWith.sleptSince,
+            battery: leftWith.batteryUsed)
+        noticed.summary = summary
+        tell([.back(summary)])
+    }
+
+    public func dismissSummary() {
+        noticed.summary = nil
+        showReport()
+    }
+
+    private func lidClosed(sleeps: Bool) {
+        guard !sleeps, state.awake, state.lidCovered else { return }
+        playLidSound()
+    }
+
+    private var sound: NSSound?  // it stops when nobody holds it
+    private func playLidSound() {
+        guard !preferences.lidSound.isEmpty else { return }
+        sound = NSSound(named: preferences.lidSound)
+        sound?.play()
+    }
+
+    public func setLidSound(_ name: String) {
+        preferences.lidSound = name
+        playLidSound()
+    }
+
+    /// Without this the Mac could fall asleep in the two minutes between the last agent and the shortcut.
+    private func holdForAutomation() {
+        let needed = quiet.since != nil && !preferences.afterwards.isEmpty
+        if needed, holding == nil {
+            holding = ProcessInfo.processInfo.beginActivity(
+                options: .idleSystemSleepDisabled, reason: "agent-awake: about to run a shortcut")
+        } else if !needed, let holding {
+            ProcessInfo.processInfo.endActivity(holding)
+            self.holding = nil
+        }
+    }
+
+    private func runAutomation() {
+        let name = preferences.afterwards
+        guard !name.isEmpty else { return }
+        Task.detached { Automations.run(name) }
+    }
+
+    /// To the app in which the session runs.
+    public func goTo(_ session: PanelState.Session) {
+        closePanel()
+        guard let app = session.pid.flatMap(Surroundings.app(of:)), let place = app.bundleURL else {
+            return Self.alert(
+                tr("Cannot tell where %@ runs", session.title), tr("Look for “%@” in your terminals and editors.", session.name))
+        }
+        NSWorkspace.shared.openApplication(at: place, configuration: NSWorkspace.OpenConfiguration())
+    }
+
     // -- the window and the app itself
 
     public func show(_ page: Page) {
@@ -389,6 +516,7 @@ public final class Model: ObservableObject {
     public func settingsOpened(_ open: Bool) {
         settingsOpen = open
         if open {
+            if tool != nil { Task { automations = await Task.detached { Automations.names() }.value } }
             if tool != nil { opensAtLogin = SMAppService.mainApp.status == .enabled }
             refresh()
         }
@@ -412,13 +540,16 @@ public final class Model: ObservableObject {
         Task {
             let answer = await Updates.ask()
             checkingForUpdate = false
-            switch answer {
-            case .newest(let version):
-                preferences.newestVersion = version
-                updateNote = ""
-            case .nonePublished: updateNote = "No version has been published yet"
-            case .noAnswer: updateNote = "GitHub did not answer. Try again later."
-            }
+            updateAnswer = answer
+            if case .newest(let version) = answer { preferences.newestVersion = version }
+        }
+    }
+
+    public var updateNote: String {
+        switch updateAnswer {
+        case .nonePublished: return tr("No version has been published yet")
+        case .noAnswer: return tr("GitHub did not answer. Try again later.")
+        case .newest, nil: return ""
         }
     }
 
@@ -431,8 +562,8 @@ public final class Model: ObservableObject {
             guard await !Alerts.ask() else { return }
             preferences[keyPath: which] = false
             Self.alert(
-                "Notifications are not allowed",
-                "Open System Settings, then Notifications, and allow them for Agent Awake.")
+                tr("Notifications are not allowed"),
+                tr("Open System Settings, then Notifications, and allow them for Agent Awake."))
         }
     }
 
@@ -444,7 +575,7 @@ public final class Model: ObservableObject {
         preferences[keyPath: place] = accepted ? shortcut : nil
         if !accepted {
             register(use, nil)
-            Self.alert("These keys are taken", "Another shortcut already uses \(shortcut?.title ?? "them"). Choose others.")
+            Self.alert(tr("These keys are taken"), tr("Another shortcut already uses %@. Choose others.", shortcut?.title ?? ""))
         }
     }
 
@@ -463,26 +594,26 @@ public final class Model: ObservableObject {
 
     public func resetSettings() {
         let sure = Self.ask(
-            "Reset all settings?", "Every setting goes back to what it was at first. Your agents stay set up.",
-            ["Reset", "Cancel"])
+            tr("Reset all settings?"), tr("Every setting goes back to what it was at first. Your agents stay set up."),
+            [tr("Reset"), tr("Cancel")])
         guard sure == 0 else { return }
         preferences.reset()
+        language.choose(nil)
         registerShortcuts()
         perform(["config", "reset"])
     }
 
     public func removeEverything() {
         let sure = Self.ask(
-            "Remove Agent Awake from this Mac?",
-            "This takes out every hook, the watchdog and the settings. Your own hooks stay. "
-                + "Agents will no longer keep your Mac awake.",
-            ["Remove", "Cancel"])
+            tr("Remove Agent Awake from this Mac?"),
+            tr("This takes out every hook, the watchdog and the settings. Your own hooks stay. Agents will no longer keep your Mac awake."),
+            [tr("Remove"), tr("Cancel")])
         guard sure == 0 else { return }
         perform({ try $0.setUp(["uninstall"]) }, then: { done in
             guard done else { return }
             self.lastReport = nil
             if self.opensAtLogin { self.setOpensAtLogin(false) }
-            Self.alert("Agent Awake is removed", "Quit it and move the app to the Trash to finish.")
+            Self.alert(tr("Agent Awake is removed"), tr("Quit it and move the app to the Trash to finish."))
         })
     }
 
@@ -490,8 +621,8 @@ public final class Model: ObservableObject {
     public func quit() {
         if state.ready && state.enabled {
             switch Self.ask(
-                "Agents will still keep your Mac awake", "Quitting only removes the icon from the menu bar.",
-                ["Quit", "Turn Off and Quit", "Cancel"])
+                tr("Agents will still keep your Mac awake"), tr("Quitting only removes the icon from the menu bar."),
+                [tr("Quit"), tr("Turn Off and Quit"), tr("Cancel")])
             {
             case 0: break
             case 1:
@@ -507,13 +638,13 @@ public final class Model: ObservableObject {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            Self.alert("macOS did not change the login item", error.localizedDescription)
+            Self.alert(tr("macOS did not change the login item"), error.localizedDescription)
         }
         opensAtLogin = SMAppService.mainApp.status == .enabled
         if on && SMAppService.mainApp.status == .requiresApproval {
             Self.alert(
-                "macOS waits for your permission",
-                "Open System Settings, then General, then Login Items, and allow Agent Awake.")
+                tr("macOS waits for your permission"),
+                tr("Open System Settings, then General, then Login Items, and allow Agent Awake."))
         }
     }
 
@@ -524,7 +655,7 @@ public final class Model: ObservableObject {
             configuration: NSWorkspace.OpenConfiguration())
     }
 
-    static func alert(_ title: String, _ text: String) { _ = ask(title, text, ["OK"]) }
+    static func alert(_ title: String, _ text: String) { _ = ask(title, text, [tr("OK")]) }
 
     /// Which button was pressed, counted from 0.
     static func ask(_ title: String, _ text: String, _ buttons: [String]) -> Int {

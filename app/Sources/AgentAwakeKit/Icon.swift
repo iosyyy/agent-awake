@@ -1,10 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// The laptop with a face: eyes open while the Mac is kept awake, closed while it may sleep, "!" when
+/// The laptop with a face: eyes open while the Mac is kept awake, with a dot when an agent waits for the user, closed while it may sleep, "!" when
 /// something is wrong, and struck out while agent-awake is turned off.
 public enum Icon {
-    public enum Look: CaseIterable, Sendable { case awake, sleep, warning, off }
+    public enum Look: CaseIterable, Sendable { case awake, waiting, sleep, warning, off }
 
     /// Drawn on a grid of 18 points.
     public static func image(_ look: Look, size: CGFloat = 18) -> NSImage {
@@ -41,11 +41,11 @@ public enum Icon {
         }
         context.addPath(box(0, 13, 18, 2, 1))
         switch look {
-        case .awake, .warning:
+        case .awake, .waiting, .warning:
             context.addPath(box(2, 2, 14, 10, 2.6))
             context.fillPath()
             context.setBlendMode(.clear)
-            if look == .awake {
+            if look != .warning {
                 context.addPath(box(5.25, 5, 2, 4, 1))
                 context.addPath(box(10.75, 5, 2, 4, 1))
             } else {
@@ -53,6 +53,13 @@ public enum Icon {
                 context.addEllipse(in: CGRect(x: 7.95, y: 8.65, width: 2.1, height: 2.1))
             }
             context.fillPath()
+            if look == .waiting {
+                context.addEllipse(in: CGRect(x: 12.4, y: -1, width: 6.6, height: 6.6))
+                context.fillPath()
+                context.setBlendMode(.normal)
+                context.addEllipse(in: CGRect(x: 13.6, y: 0.1, width: 4.4, height: 4.4))
+                context.fillPath()
+            }
         case .sleep, .off:
             context.fillPath()
             line(1.5) { $0.addPath(box(2.75, 2.75, 12.5, 8.5, 1.9)) }
@@ -75,7 +82,7 @@ public enum Icon {
     /// The app's own icon: the laptop on a coloured tile.
     public static func tile(_ look: Look, size: CGFloat) -> NSImage {
         let colors: [Look: (UInt32, UInt32)] = [
-            .awake: (0x3B9BFF, 0x0062D6), .sleep: (0x7D88A3, 0x4D566E), .warning: (0xFF9D3D, 0xD96A00),
+            .awake: (0x3B9BFF, 0x0062D6), .waiting: (0x3B9BFF, 0x0062D6), .sleep: (0x7D88A3, 0x4D566E), .warning: (0xFF9D3D, 0xD96A00),
             .off: (0xA5A8B0, 0x74777F),
         ]
         let (top, bottom) = colors[look]!

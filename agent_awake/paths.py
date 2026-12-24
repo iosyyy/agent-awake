@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 from pathlib import Path
 
@@ -24,3 +25,11 @@ def leases_dir() -> Path:
 
 def ended_dir() -> Path:
     return home() / "ended"
+
+
+def wake_watchdog() -> None:
+    """It waits for files that come and go in this folder."""
+    with contextlib.suppress(OSError):
+        mark = leases_dir() / ".changed"
+        mark.touch()
+        mark.unlink()

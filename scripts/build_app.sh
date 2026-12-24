@@ -30,6 +30,12 @@ mkdir -p "$new/Contents/MacOS"
 cp "$bin/AgentAwake" "$new/Contents/MacOS/AgentAwake"
 # The program itself, so that the app can install it. -B: writing into the app would break its signature.
 mkdir -p "$new/Contents/Resources/program"
+languages=en
+for folder in "$root"/app/Languages/*.lproj; do
+  plutil -lint -s "$folder/Localizable.strings"
+  cp -R "$folder" "$new/Contents/Resources/"
+  languages="$languages $(basename "$folder" .lproj)"
+done
 (cd "$root" && find agent_awake -name '*.py' | cpio -pdm --quiet "$new/Contents/Resources/program")
 cat > "$new/Contents/Resources/agent-awake" <<'RUN'
 #!/bin/sh
@@ -56,6 +62,8 @@ cat > "$new/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array>$(printf '<string>%s</string>' $languages)</array>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHumanReadableCopyright</key><string>MIT License</string>

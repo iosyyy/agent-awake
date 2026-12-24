@@ -64,7 +64,10 @@ the session, with its own rules ([`closed_lid.py`](../agent_awake/closed_lid.py)
   `wait_minutes`, if set).
 - A marker file is written before the switch goes on and removed after it is off. A hook, the watchdog or `uninstall`
   that finds the marker without a reason to stay awake turns the switch off. launchd restarts a watchdog that died.
-- It is set again about once a minute, because macOS may turn it back.
+- The watchdog sets it again every other second. macOS's power daemon writes the same switch
+  ([`setClamshellSleepState`][pma]) and clears it when a display is unplugged and a few seconds after the lid was
+  opened. Once a minute was not enough: on a real MacBook, shut 8 seconds after its display was unplugged, the Mac fell
+  asleep.
 - With an external display connected it is left alone. Turning such a switch off there has been
   seen to put the Mac to sleep. A switch of ours that is still on is turned off once the display is gone.
 

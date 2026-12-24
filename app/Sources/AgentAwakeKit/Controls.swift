@@ -124,6 +124,7 @@ struct Choice<Value: Hashable>: View {
     let value: Value
     let options: [(Value, String)]
     let set: (Value) -> Void
+    var width: CGFloat?  // nil: as wide as the chosen name
     @Environment(\.colorScheme) private var scheme
     private let anchor = State(initialValue: MenuAnchor())
 
@@ -134,11 +135,13 @@ struct Choice<Value: Hashable>: View {
         Button {
             anchor.wrappedValue.choose(options.map(\.1), current) { set(options[$0].0) }
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: width == nil ? 14 : 4) {
                 Text(name)
+                if width != nil { Spacer(minLength: 0) }
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
                     .foregroundColor(Palette(scheme).muted)
             }
+            .frame(width: width)
             .padding(.horizontal, -2)
         }
         .buttonStyle(FillButton())
@@ -187,13 +190,13 @@ struct TimePicker: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("Until").foregroundColor(Palette(scheme).muted)
-            DatePicker("Until", selection: $model.chosenTime, displayedComponents: .hourAndMinute)
+            Text(tr("Until")).foregroundColor(Palette(scheme).muted)
+            DatePicker(tr("Until"), selection: $model.chosenTime, displayedComponents: .hourAndMinute)
                 .labelsHidden()
                 .datePickerStyle(.stepperField)
                 .fixedSize()
             Spacer()
-            Button("Start", action: start).buttonStyle(LinkButton())
+            Button(tr("Start"), action: start).buttonStyle(LinkButton())
         }
     }
 }

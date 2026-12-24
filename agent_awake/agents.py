@@ -46,7 +46,16 @@ def _same(*names: str) -> dict[str, str]:
 
 
 CLAUDE_EVENTS = _same(
-    "UserPromptSubmit", "PreToolUse", "PostToolUse", "PreCompact", "Stop", "StopFailure", "Interrupt", "SessionEnd"
+    "UserPromptSubmit",
+    "PreToolUse",
+    "PermissionRequest",  # we stay silent, which leaves the decision to the user as if we were not there
+    "PostToolUse",
+    "PostToolUseFailure",
+    "PreCompact",
+    "Stop",
+    "StopFailure",
+    "Interrupt",
+    "SessionEnd",
 )
 CODEX_EVENTS = _same("UserPromptSubmit", "PreToolUse", "PostToolUse", "PreCompact", "Stop", "Interrupt", "SessionEnd")
 COMMON = _same("UserPromptSubmit", "PostToolUse", "Stop", "SessionEnd")
