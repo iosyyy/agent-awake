@@ -566,7 +566,7 @@ def uninstall(dry_run: bool) -> int:
         for change in changes:
             print(change.diff())
         print(f"would stop the launchd job {LABEL} and remove {paths.home()}")
-        if lid_guard.installed() != "no":
+        if lid_guard.ours():
             print("would remove the lid guard, which needs an administrator's password")
         print("dry run: nothing was changed")
         return 0
@@ -583,7 +583,8 @@ def uninstall(dry_run: bool) -> int:
         if not closed_lid.turn_off(clock.boot_id(), even_docked=True):  # also when the lock was taken
             print("macOS did not turn the closed-lid switch off; restart the Mac to clear it")
         try:
-            lid_guard.remove()
+            if lid_guard.ours():
+                lid_guard.remove()
         except lid_guard.GuardError as exc:
             print(f"the lid guard is still there, but does nothing any more ({exc}); to remove it, run:")
             print(f"  sudo launchctl bootout system/{lid_guard.LABEL}")

@@ -125,6 +125,14 @@ def _loaded() -> bool:
     return procs.run(["/bin/launchctl", "print", f"system/{LABEL}"], timeout=10).returncode == 0
 
 
+def ours() -> bool:
+    """False when it listens to another user or another copy of agent-awake: an uninstall must leave that one alone."""
+    try:
+        return f"\nREQUEST={shlex.quote(str(request()))}\n" in SCRIPT.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
 def holds() -> bool:
     return MARK.exists()
 

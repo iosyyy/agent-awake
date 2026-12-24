@@ -244,6 +244,14 @@ class TestInstalling(TempHome):
         self.assertEqual((self.root / "pmset").read_text(), "-a disablesleep 0\n")
         self.assertFalse(lid_guard.holds())
 
+    def test_the_guard_of_another_copy_is_not_ours(self):
+        self.assertFalse(lid_guard.ours())
+        with mock.patch.object(lid_guard, "_as_admin", self.as_user):
+            lid_guard.allow()
+            self.assertTrue(lid_guard.ours())
+            with mock.patch.dict(os.environ, {"AGENT_AWAKE_HOME": str(self.root / "another")}):
+                self.assertFalse(lid_guard.ours())
+
     def test_cancelled(self):
         answer = subprocess.CompletedProcess([], 1, "", "execution error: User canceled. (-128)")
         with mock.patch.object(procs, "run", return_value=answer) as run:
