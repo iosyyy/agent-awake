@@ -165,7 +165,7 @@ agent 干活或计时进行时，agent-awake 会打开 macOS 内核里的一个�
 - **接着外接显示器时** macOS 自己也用这个开关，所以 agent-awake 不去动它。合着盖子插拔显示器，即使 agent 在干活，Mac 也会睡。
   请先打开盖子再拔，等几秒后再合上。
 - **合着盖子插拔显示器也不想让它睡**，先打开 `closed_lid`，再在 app 的 **设置 → 保持唤醒** 里点“允许…”，或者运行
-  `agent-awake lid-guard allow`，macOS 会要一次管理员密码。之后只在合着盖子、并且 agent 在干活时，一个小脚本会以 root 身份用
+  `agent-awake lid-guard allow`，macOS 会要一次管理员密码。之后只在 agent 干活、并且合着盖子或接着外接显示器时（拔掉后最多再留 30 秒），一个小脚本会以 root 身份用
   `pmset disablesleep` 关掉睡眠；这段时间里 Mac 怎样都不会睡，手动选“睡眠”也不行。agent-awake 被杀掉、电量到 5%、严重过热或 Mac
   重新开机时，它会自己恢复。先看内容：`agent-awake lid-guard`；收回：`agent-awake lid-guard remove`。
 - 整台 Mac 只有这一个开关，不要同时使用其他保持唤醒 app 的合盖模式。

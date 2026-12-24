@@ -66,8 +66,14 @@ dangers in the table above shape it ([`lid_guard.py`](../agent_awake/lid_guard.p
 
 - A shell script owned by root, not a `sudoers` rule. launchd starts it when the file `lid-request` changes, and it is not
   running otherwise. It reads only the age of that file.
-- The watchdog writes the file every other second, and only while the lid is shut and a session wants it. The script lets
-  go when the file is gone or older than 30 seconds, so a crash of agent-awake ends it.
+- The watchdog writes the file every other second, and only while a session wants it and the lid is shut or an external
+  display is connected. The script lets go when the file is gone or older than 30 seconds, so a crash of agent-awake
+  ends it.
+- Waiting for the lid is too late. The first version did: a lid was shut, the display unplugged 1.2 seconds later, and
+  the script, started by the lid, took hold 24 seconds after that, because macOS was busy going to sleep. It still
+  stopped the sleep, but the display and probably the network were off by then. After a display is unplugged the last
+  request runs out by itself, so the lid can also be shut just after.
+- The price: with a display connected and an agent at work, choosing Sleep does nothing.
 - The kernel's low-battery and overheating sleep is blocked, too, so the script checks both itself and lets go at 5% on
   battery and at critical heat. What it cannot read or understand counts as bad, too. agent-awake's own limits come
   first.
@@ -109,7 +115,9 @@ for [`scripts/lid_test.py`](../scripts/lid_test.py) to show, with a real lid.
 From a real MacBook so far: shut on battery without a display, with the switch on, it stayed awake (watched for four
 seconds, until it was docked). The lid guard's script is tested with a fake `pmset`. Started by
 a real launchd, it answered a new request within 1.5 seconds and a withdrawn one within 0.3, and after `SIGKILL` it let go
-within 2.1. With the real setting and a real display it is not yet tested.
+within 2.1. With the real setting it stopped a sleep that a real unplugged
+display had begun (the kernel logged `System sleep prevented by kPMUserDisabledAllSleep`). Holding before the lid is shut
+is so far only simulated.
 
 ## How others keep a Mac awake
 

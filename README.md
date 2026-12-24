@@ -194,7 +194,8 @@ the lid is shut". It needs no root, but Apple does not document it, so a macOS u
   ```
 
   The app has the same under **Settings → Staying Awake**. A small script then turns sleep off (`pmset disablesleep`)
-  while the lid is shut *and* agent-awake wants the Mac awake. During that time the Mac does not sleep for any reason, not
+  while agent-awake wants the Mac awake *and* the lid is shut or an external display is connected (it has to be ready
+  before you unplug), and for up to 30 seconds more. During that time the Mac does not sleep for any reason, not
   even when you choose Sleep. It ends by itself when agent-awake is killed, at 5% battery, at critical heat and when the
   Mac starts ([details](docs/closed-lid.md#the-lid-guard-route-b-kept-small)).
 - It is one switch for the whole Mac. Do not use the closed-lid mode of another keep-awake app at the same time.

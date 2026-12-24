@@ -20,6 +20,7 @@ The first public version, 0.1.0.
 - `install` and `uninstall` with `--dry-run`, backups and roll-back; `status`, `config`, `audit` and `sweep`.
 - The lid guard, off until an administrator allows it (`lid-guard allow`, or in the app): a closed Mac also stays awake
   when a display is plugged in or out. A small script runs as root for it; see [how](docs/closed-lid.md).
+  It is ready as soon as a display is connected, so the lid may be shut and the cable pulled in the same second.
 - Settings: `enabled`, `keep_display_on`, `closed_lid`, `wait_minutes`, `low_battery_percent` and `only_while_charging`.
 - `history`: what kept the Mac awake during the last days, and whether it slept meanwhile.
 - `closed_lid` (experimental, off by default): also keeps a closed MacBook awake. Tested against a simulated Mac only.

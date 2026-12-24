@@ -3,8 +3,9 @@ administrator once.
 
 macOS clears the closed-lid switch (lid.py) at that moment and goes to sleep at once, before anybody can set it
 again. Only `pmset disablesleep` is checked before that, and only root may change it. So a small shell script runs
-as root when, and only when, the file REQUEST below was just written. We write it every other second while the lid is
-shut and the session wants it.
+as root when, and only when, the file REQUEST below was just written. We write it every other second while the session
+wants it and the lid is shut or an external display is connected. Waiting for the lid would be too late: people shut it
+and pull the cable in the same second.
 
 The setting blocks every kind of sleep, survives crashes and may survive a restart. So the script turns it off by
 itself when the request is gone or old, at a nearly empty battery, at critical heat, when it cannot read either of
@@ -27,6 +28,7 @@ LABEL = "agent-awake.lid-guard"
 SCRIPT = Path("/Library/PrivilegedHelperTools/agent-awake-lid-guard")
 PLIST = Path("/Library/LaunchDaemons/agent-awake.lid-guard.plist")
 MARK = Path("/var/db/agent-awake-lid-guard.on")  # there while the script has turned sleep off
+FRESH_SECONDS = 30  # FRESH in the script
 LET_GO_SECONDS = 8  # the script looks every 2 seconds
 
 TEXT = """#!/bin/sh
@@ -154,6 +156,14 @@ def ask(wanted: bool) -> None:
         return
     if fresh:
         log("lid guard: asked to keep the closed Mac awake")
+
+
+def run_out() -> None:
+    """Not needed right now, but do not withdraw it: it holds for the rest of its 30 seconds. The lid may be shut just
+    after the display was unplugged."""
+    with contextlib.suppress(OSError):
+        if abs(time.time() - request().stat().st_mtime) > FRESH_SECONDS:
+            ask(False)
 
 
 def wait_until_released() -> None:

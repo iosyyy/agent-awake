@@ -81,21 +81,34 @@ def turn_off(boot: str, even_docked: bool) -> bool:
     return True
 
 
+def ask_guard(docked: bool | None) -> None:
+    """Before the lid is shut, too, when a display could be unplugged right afterwards."""
+    closed = lid.lid_closed()
+    if closed or (closed is False and docked):  # None: a Mac without a lid
+        lid_guard.ask(True)
+    else:
+        lid_guard.run_out()
+
+
 def align(state, wanted: bool) -> None:
     """Bring the switch in line. `state` is the engine's; called with the session lock held."""
     state.lid_wanted = wanted
     if not wanted:
         state.lid_checked_at, state.lid_problem = -1e18, ""
         lid_guard.ask(False)
-        lid_guard.wait_until_released()  # first: a closed Mac goes to sleep when the switch goes off, or not at all
+        if lid.lid_closed():
+            lid_guard.wait_until_released()  # first: it goes to sleep when the switch goes off, or not at all
         turn_off(state.boot, even_docked=False)
         return
-    lid_guard.ask(bool(lid.lid_closed()))
+    if lid.lid_closed():
+        lid_guard.ask(True)
     now = clock.mono()
     if now - state.lid_checked_at < CHECK_SECONDS:
         return
     state.lid_checked_at = now
-    if lid.external_display_online():
+    docked = lid.external_display_online()
+    ask_guard(docked)
+    if docked:
         state.lid_problem = ""
         return
     problem = turn_on(state.boot)

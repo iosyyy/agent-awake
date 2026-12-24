@@ -216,8 +216,11 @@ def keep_lid_switch() -> None:
             state = State.load()
             if not state.lid_wanted or state.expires_at <= clock.mono():
                 return
-            lid_guard.ask(bool(lid.lid_closed()))  # first: macOS answers slowly while a display comes or goes
-            if not lid.external_display_online():
+            if lid.lid_closed():
+                lid_guard.ask(True)  # first: macOS answers slowly while a display comes or goes
+            docked = lid.external_display_online()
+            closed_lid.ask_guard(docked)
+            if not docked:
                 closed_lid.turn_on(state.boot)  # what goes wrong is reported by the next pass
     except LockBusy:
         pass  # whoever holds it decides about the switch, too

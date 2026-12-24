@@ -95,6 +95,9 @@ class TestScript(TempHome):
         self.request(age=31)
         self.ends_released(process)
 
+    def test_both_sides_agree_on_how_long_a_request_is_good(self):
+        self.assertIn(f"\nFRESH={lid_guard.FRESH_SECONDS} ", lid_guard.script_text())
+
     def test_no_request_an_old_one_or_one_from_the_future(self):
         for prepare in (lambda: None, lambda: self.request(age=31), lambda: self.request(age=-60)):
             prepare()
@@ -264,10 +267,10 @@ class TestAsking(Base):
     def setUp(self):
         super().setUp()
         config.save(config.Config(closed_lid=True))
-        self.shut = True
+        self.shut = self.display = True
         for name, fake in (
             ("stay_awake_when_closed", lambda on: None),
-            ("external_display_online", lambda: True),
+            ("external_display_online", lambda: self.display),
             ("lid_closed", lambda: self.shut),
         ):
             patch = mock.patch.object(lid, name, fake)
@@ -280,18 +283,61 @@ class TestAsking(Base):
     def asked(self):
         return lid_guard.request().exists()
 
-    def test_only_while_an_agent_works_and_the_lid_is_shut(self):
+    def written(self, ago):
+        then = time.time() - ago
+        os.utime(lid_guard.request(), (then, then))
+
+    def test_it_is_ready_before_the_lid_is_shut(self):
+        self.shut, self.display = False, True
+        self.hook("claude", "PreToolUse", "s", self.shell)
+        self.assertTrue(self.asked())
+        self.written(10)
+        engine.keep_lid_switch()
+        self.assertLess(time.time() - lid_guard.request().stat().st_mtime, 5)
+
+    def test_after_undocking_it_holds_for_the_rest_of_its_time(self):
+        self.shut, self.display = False, True
+        self.hook("claude", "PreToolUse", "s", self.shell)
+        self.display = False
+        self.written(20)
+        engine.keep_lid_switch()
+        self.assertGreater(time.time() - lid_guard.request().stat().st_mtime, 15)  # not made longer
+        self.written(31)
+        engine.keep_lid_switch()
+        self.assertFalse(self.asked())
+
+    def test_only_while_an_agent_works(self):
         self.assertFalse(self.asked())
         self.hook("claude", "PreToolUse", "s", self.shell)
         self.assertTrue(self.asked())
-        self.shut = False
+        self.hook("claude", "Stop", "s", self.shell)
+        self.assertFalse(self.asked())
+
+    def test_not_with_the_lid_open_and_no_display(self):
+        self.shut = self.display = False
+        self.hook("claude", "PreToolUse", "s", self.shell)
         engine.keep_lid_switch()
         self.assertFalse(self.asked())
         self.shut = True
         engine.keep_lid_switch()
         self.assertTrue(self.asked())
-        self.hook("claude", "Stop", "s", self.shell)
+
+    def test_not_on_a_mac_without_a_lid(self):
+        self.shut, self.display = None, True
+        self.hook("claude", "PreToolUse", "s", self.shell)
+        engine.keep_lid_switch()
         self.assertFalse(self.asked())
+
+    def test_a_turn_ends_without_a_wait_while_the_lid_is_open(self):
+        self.shut = False
+        self.hook("claude", "PreToolUse", "s", self.shell)
+        with mock.patch.object(lid_guard, "wait_until_released") as wait:
+            self.hook("claude", "Stop", "s", self.shell)
+            wait.assert_not_called()
+            self.shut = True
+            self.hook("claude", "PreToolUse", "s", self.shell)
+            self.hook("claude", "Stop", "s", self.shell)
+            wait.assert_called()
 
     def test_never_without_permission(self):
         lid_guard.SCRIPT.unlink()
