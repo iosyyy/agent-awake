@@ -8,7 +8,7 @@ import time
 import unittest
 from unittest import mock
 
-from agent_awake import cli, config, engine, installer, lid, lid_guard, procs
+from agent_awake import cli, config, engine, installer, lid, lid_guard, procs, watchdog
 
 from .support import Base, TempHome
 
@@ -338,6 +338,45 @@ class TestAsking(Base):
             self.hook("claude", "PreToolUse", "s", self.shell)
             self.hook("claude", "Stop", "s", self.shell)
             wait.assert_called()
+
+    def test_a_lid_shut_before_it_let_go(self):
+        """The kernel must be made to look at the lid again, by the watchdog, once the guard has let go."""
+        calls, holds = [], True
+        self.shut = False
+        self.hook("claude", "PreToolUse", "s", self.shell)
+        with (
+            mock.patch.object(lid_guard, "holds", lambda: holds),
+            mock.patch.object(lid, "stay_awake_when_closed", calls.append),
+        ):
+            self.hook("claude", "Stop", "s", self.shell)
+            self.shut, self.display = True, False
+            waits = []
+
+            def control(changes, count, timeout):
+                nonlocal holds
+                waits.append(timeout)
+                holds = len(waits) < 3
+                return []
+
+            watchdog.wait_and_keep_lid(mock.Mock(control=control), 7)
+        self.assertEqual(calls, [True, False])
+        self.assertEqual(waits[:3], [watchdog.LID_SECONDS] * 3)
+        self.assertGreater(waits[3], watchdog.LID_SECONDS)  # settled: no more looking every other second
+        self.assertFalse(engine.State.load().lid_unsettled)
+
+    def test_nothing_to_settle_with_a_display_or_an_open_lid(self):
+        for shut, display in ((True, True), (False, False)):
+            with self.subTest(shut=shut, display=display):
+                self.shut, self.display = False, True
+                self.hook("claude", "PreToolUse", "s", self.shell)
+                with mock.patch.object(lid_guard, "holds", lambda: True):
+                    self.hook("claude", "Stop", "s", self.shell)
+                self.shut, self.display = shut, display
+                calls = []
+                with mock.patch.object(lid, "stay_awake_when_closed", calls.append):
+                    engine.keep_lid_switch()
+                self.assertEqual(calls, [])
+                self.assertFalse(engine.State.load().lid_unsettled)
 
     def test_never_without_permission(self):
         lid_guard.SCRIPT.unlink()

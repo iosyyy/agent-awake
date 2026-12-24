@@ -146,7 +146,7 @@
 "Experimental. Give a closed Mac air: it gets warm." = "实验性功能。合盖后会发热，请保持通风。";
 "Also when a display is plugged in or out" = "插拔显示器时也不睡";
 "macOS sends a closed Mac to sleep at that moment. An administrator has to allow this once." = "合着盖子插拔时，macOS 会让 Mac 立刻睡眠。需要管理员允许一次。";
-"An administrator allowed it. While an agent works and a display is connected or the lid is closed, choosing Sleep does nothing." = "管理员已允许。Agent 干活时，如果接着显示器或合着盖子，手动选“睡眠”也不会睡。";
+"An administrator allowed it. While an agent works or a timer runs, and a display is connected or the lid is closed, choosing Sleep does nothing." = "管理员已允许。Agent 干活或计时时，如果接着显示器或合着盖子，手动选“睡眠”也不会睡。";
 "Allowed, but it does nothing while the setting above is off." = "已允许，但上面那项关着时不起作用。";
 "It does not run, or is from another version. Allow it again." = "它没有在运行，或者来自其他版本。请重新允许。";
 "Allow…" = "允许…";

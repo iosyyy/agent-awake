@@ -339,7 +339,7 @@ public struct SettingsView: View {
         switch permission {
         case "no": detail = tr("macOS sends a closed Mac to sleep at that moment. An administrator has to allow this once.")
         case "yes" where settings.closedLid:
-            detail = tr("An administrator allowed it. While an agent works and a display is connected or the lid is closed, choosing Sleep does nothing.")
+            detail = tr("An administrator allowed it. While an agent works or a timer runs, and a display is connected or the lid is closed, choosing Sleep does nothing.")
         case "yes": detail = tr("Allowed, but it does nothing while the setting above is off.")
         default: detail = tr("It does not run, or is from another version. Allow it again.")
         }

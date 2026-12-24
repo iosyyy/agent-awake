@@ -90,16 +90,35 @@ def ask_guard(docked: bool | None) -> None:
         lid_guard.run_out()
 
 
+def settle(state) -> None:
+    """Nobody works any more, and the guard was still holding. The kernel decides about a closed Mac only when the lid,
+    the display or the switch changes, so a lid shut before the guard let go would leave it awake. Once the guard has
+    let go, switch on and off to make it decide again."""
+    if lid_guard.holds():
+        return
+    if lid.lid_closed():
+        docked = lid.external_display_online()
+        if docked is None:
+            return  # not known just now; the watchdog asks again
+        if not docked:
+            log("closed without work: letting macOS decide about sleep again")
+            turn_on(state.boot)
+            turn_off(state.boot, even_docked=False)
+    state.lid_unsettled = False
+
+
 def align(state, wanted: bool) -> None:
     """Bring the switch in line. `state` is the engine's; called with the session lock held."""
     state.lid_wanted = wanted
     if not wanted:
         state.lid_checked_at, state.lid_problem = -1e18, ""
+        state.lid_unsettled = state.lid_unsettled or lid_guard.holds()
         lid_guard.ask(False)
         if lid.lid_closed():
             lid_guard.wait_until_released()  # first: it goes to sleep when the switch goes off, or not at all
         turn_off(state.boot, even_docked=False)
         return
+    state.lid_unsettled = False
     if lid.lid_closed():
         lid_guard.ask(True)
     now = clock.mono()

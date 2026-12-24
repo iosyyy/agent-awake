@@ -73,7 +73,7 @@ dangers in the table above shape it ([`lid_guard.py`](../agent_awake/lid_guard.p
   the script, started by the lid, took hold 24 seconds after that, because macOS was busy going to sleep. It still
   stopped the sleep, but the display and probably the network were off by then. After a display is unplugged the last
   request runs out by itself, so the lid can also be shut just after.
-- The price: with a display connected and an agent at work, choosing Sleep does nothing.
+- The price: with a display connected and an agent at work or a timer running, choosing Sleep does nothing.
 - The kernel's low-battery and overheating sleep is blocked, too, so the script checks both itself and lets go at 5% on
   battery and at critical heat. What it cannot read or understand counts as bad, too. agent-awake's own limits come
   first.
@@ -82,7 +82,8 @@ dangers in the table above shape it ([`lid_guard.py`](../agent_awake/lid_guard.p
 - If somebody else has disabled sleep already, the script leaves that alone.
 
 Left over: allowing sleep again does not by itself send a closed Mac to sleep; turning off route A's switch does, and
-agent-awake does both when nobody works. If agent-awake is killed right after a display was unplugged, before it set that
+agent-awake does both when nobody works. The lid may be shut in the seconds between the end of the work and the moment the
+guard lets go; the watchdog then turns the switch on and off once more, so that the kernel looks at the lid again. If agent-awake is killed right after a display was unplugged, before it set that
 switch, the Mac only falls asleep when it has been idle for as long as your settings say.
 
 ## What agent-awake does with route A

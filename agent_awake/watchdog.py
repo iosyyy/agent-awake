@@ -47,7 +47,8 @@ def wait_and_keep_lid(kq, timeout: float) -> None:
     """Wait for an event on `kq`. The switch stays off for at most LID_SECONDS when macOS cleared it."""
     began, left = time.monotonic(), timeout
     while True:
-        step = min(left, LID_SECONDS) if engine.State.load().lid_wanted else left
+        state = engine.State.load()
+        step = min(left, LID_SECONDS) if state.lid_wanted or state.lid_unsettled else left
         if kq.control(None, 8, step) or step >= left:
             return
         engine.keep_lid_switch()

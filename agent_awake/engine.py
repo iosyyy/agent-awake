@@ -37,6 +37,7 @@ class State:
     held_back: list[str] = field(default_factory=list)  # why the Mac may sleep although an agent works
     power_checked_at: float = -1e18  # monotonic time battery and heat were last looked at
     lid_wanted: bool = False  # at the last pass: should the closed-lid switch be on?
+    lid_unsettled: bool = False  # nobody works, but the lid guard may not have let go yet
     lid_checked_at: float = -1e18  # monotonic time the closed-lid switch was last set
     lid_problem: str = ""  # why it could not be set
     agent_worked: bool = False  # at the last pass
@@ -64,6 +65,7 @@ class State:
                 ],
                 power_checked_at=num(raw.get("power_checked_at"), -1e18),
                 lid_wanted=raw.get("lid_wanted") is True,
+                lid_unsettled=raw.get("lid_unsettled") is True,
                 lid_checked_at=num(raw.get("lid_checked_at"), -1e18),
                 lid_problem=str(raw.get("lid_problem", "")),
                 agent_worked=raw.get("agent_worked") is True,
@@ -210,10 +212,15 @@ def end_session(keeper: Keeper, for_good: bool = False) -> bool:
 
 
 def keep_lid_switch() -> None:
-    """macOS may have cleared the closed-lid switch: set it again if the last pass wanted it on."""
+    """macOS may have cleared the closed-lid switch: set it again if the last pass wanted it on. If it did not, see to
+    it that a closed Mac goes to sleep."""
     try:
         with locked(0):
             state = State.load()
+            if state.lid_unsettled and not state.lid_wanted:
+                closed_lid.settle(state)
+                state.save()
+                return
             if not state.lid_wanted or state.expires_at <= clock.mono():
                 return
             if lid.lid_closed():
