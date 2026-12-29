@@ -55,6 +55,8 @@ class Mac:
     - nobody at the keyboard for IDLE_SLEEP: display off and Mac asleep, unless a program of ours says no
     - Sleep in the Apple menu, and a battery at 2%: sleeps whatever anybody says
     - docking and undocking: macOS sets and clears the closed-lid switch itself
+    - undocked with the lid shut: a stand-in display that does not exist takes the place of the real one, until the lid
+      is opened or a display connected
     - lid opened: macOS sets the switch, and clears it a few seconds later, whoever else wanted it
     - switch cleared by a program while the lid is shut: sleeps at once, docked or not
     - `pmset disablesleep`, which the lid guard uses: no sleep at all, not even with an empty battery
@@ -66,6 +68,7 @@ class Mac:
         self.charger, self.display = True, False
         self.battery = self.battery_when_asleep = 100.0
         self.drain, self.heat = 0.0, 0  # drain: percent per minute without the charger
+        self.stand_in = self.others_say_no_sleep = False
         self.kernel_refuses = False
         self.guard_script = self.root / "lid-guard"  # there = an administrator allowed it
         self.guard_runs, self.no_sleep, self.asked_at = True, False, -math.inf
@@ -125,7 +128,7 @@ class Mac:
             (lid_guard, "holds", lambda: self.no_sleep),
             (lid_guard, "wait_until_released", self.guard),
             (lid_guard, "_as_admin", lambda command, prompt: self.guard_script.unlink()),
-            (lid, "external_display_online", lambda: self.display),
+            (lid, "online_displays", self.displays),
             (installer, "launchd_loaded", lambda: self.watchdog_runs),
             (os, "posix_spawn", self.hold),
             (core, "_stop", stop),
@@ -155,6 +158,13 @@ class Mac:
         self.next_pid += 1
         self.programs[self.next_pid] = (procs.Proc(parent, path, f"t{self.next_pid}"), end, command or [path])
         return self.next_pid
+
+    def displays(self) -> list[lid.Display]:
+        """Numbers as a real Mac gives them."""
+        if self.stand_in:
+            return [lid.Display(False, 0x756E6B6E, 0x76697274)]
+        real = [lid.Display(False, 0x1234, 0x5678)] if self.display else []
+        return real if real and self.shut else [lid.Display(True, 0x610, 0xA050), *real]
 
     def set_switch(self, on: bool) -> None:
         if self.kernel_refuses:
@@ -214,7 +224,7 @@ class Mac:
 
     def maybe_sleep(self, reason: str = "") -> None:
         reason = reason or self.reason_to_sleep()
-        if reason and not self.asleep and not self.no_sleep:
+        if reason and not self.asleep and not (self.no_sleep or self.others_say_no_sleep):
             self.asleep = True
             self.note(f"asleep: {reason}")
             why = "Clamshell Sleep" if self.shut else "Low Power Sleep" if "battery" in reason else "Idle Sleep"
@@ -259,7 +269,7 @@ class Mac:
         self.look_at_lid()
 
     def open_lid(self) -> None:
-        self.shut = False
+        self.shut = self.stand_in = False
         self.note("lid opened")
         self.wake()
         self.switch, self.clears_switch_at = True, self.now + LID_OPEN_SECONDS
@@ -276,10 +286,11 @@ class Mac:
         self.note("asleep: the user chose Sleep")
 
     def connect(self, display: bool | None = None, charger: bool | None = None) -> None:
-        before = self.docked()
+        before, had_display = self.docked(), self.display or self.stand_in
         self.display = self.display if display is None else display
         self.charger = self.charger if charger is None else charger
         self.note(f"display {'connected' if self.display else 'gone'}, charger {'in' if self.charger else 'out'}")
+        self.stand_in = self.shut and had_display and not self.display
         if self.docked() != before:
             self.switch = self.docked()  # macOS does this, not agent-awake
             if self.shut:  # and for a moment it is off, also when a display arrives
@@ -650,6 +661,19 @@ def docked(mac):
     expect("macOS's switch should be untouched", mac.switch and not closed_lid.is_on())
 
 
+def docked_again(mac):
+    """Lid shut, a display connected while the agent works: awake for the user who sits at it when the agent is done"""
+    guarded(mac)
+    mac.connect(display=True)
+    mac.run(HOUR)
+    mac.touched = mac.now
+    mac.agent_finishes("a")
+    mac.run(5 * MINUTE)
+    awake(mac, "because the user is working on the external display")
+    mac.connect(display=False)
+    expect("should be asleep once the display is gone", mac.asleep)
+
+
 def docked_later(mac):
     """Docked after our switch went on: not cleared under the user's hands, but once undocked"""
     mac.command("config", "closed_lid", "true")
@@ -702,9 +726,51 @@ def guard_undocked_while_shut(mac):
         awake(mac, "in that moment")
         mac.run(HOUR)
         awake(mac, "afterwards")
+    mac.touched = mac.now  # or it would fall asleep anyway, because nobody has used it for so long
     mac.agent_finishes("a")
     mac.run(10)
     lets_go(mac, "when nobody works")
+
+
+def undocked_without_a_guard(mac):
+    """Undocked while shut and awake again, no lid guard: macOS's stand-in for the display does not count as one"""
+    mac.command("config", "closed_lid", "true")
+    mac.others_say_no_sleep = True  # so that it survives the moment of undocking
+    mac.connect(display=True)
+    mac.agent_starts("a")
+    mac.shut_lid()
+    mac.run(MINUTE)
+    mac.connect(display=False)
+    mac.run(5)
+    expect("our switch should be on again", mac.switch and closed_lid.is_on())
+    mac.others_say_no_sleep = False
+    mac.run(HOUR)
+    awake(mac, "while the agent works")
+    mac.touched = mac.now
+    mac.agent_finishes("a")
+    mac.run(10)
+    lets_go(mac, "when nobody works")
+
+
+def sleep_turned_off_by_others(mac):
+    """Undocked while shut, and someone else has turned sleep off altogether: awake when our agent is done"""
+    mac.others_say_no_sleep = True
+    guarded(mac, display=True)
+    mac.connect(display=False)
+    mac.run(HOUR)
+    mac.agent_finishes("a")
+    mac.run(HOUR)
+    awake(mac, "because someone else wants it")
+
+
+def guard_docked(mac):
+    """Lid guard, docked with the lid shut: awake for the user who sits at the display when the agent is done"""
+    guarded(mac, display=True)
+    mac.touched = mac.now
+    mac.agent_finishes("a")
+    mac.run(5 * MINUTE)
+    awake(mac, "because the user is working on the external display")
+    expect("macOS's switch should be untouched", mac.switch and not closed_lid.is_on())
 
 
 def guard_cable_pulled_at_once(mac):
@@ -912,14 +978,18 @@ LID = (
     shut_again,
     undocked_then_shut,
     docked,
+    docked_again,
     docked_later,
     undocked_while_shut,
+    undocked_without_a_guard,
+    sleep_turned_off_by_others,
     charger_unplugged,
     setting_turned_off,
     restart,
     kernel_refuses,
     no_watchdog,
     guard_undocked_while_shut,
+    guard_docked,
     guard_cable_pulled_at_once,
     guard_undocked_then_shut,
     guard_shut_as_the_work_ends,

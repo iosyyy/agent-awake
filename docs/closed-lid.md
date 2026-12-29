@@ -103,6 +103,11 @@ the session, with its own rules ([`closed_lid.py`](../agent_awake/closed_lid.py)
   asleep.
 - With an external display connected it is left alone. Turning such a switch off there has been
   seen to put the Mac to sleep. A switch of ours that is still on is turned off once the display is gone.
+- When the last display is unplugged while the lid is shut, macOS puts one that does not exist in its place, and it is
+  not the built-in one. Taken for an external display, it kept agent-awake from sending the Mac to sleep: that happened
+  only after the usual idle time. It is told apart by its numbers, `CGDisplayVendorNumber` `0x756e6b6e` ("unkn") and
+  `CGDisplayModelNumber` `0x76697274` ("virt"), read from the logs of one MacBook with macOS 27. Apple does not document
+  them. If they are different elsewhere, the Mac still falls asleep later, as before.
 
 What can still go wrong: if the watchdog is removed by hand (`launchctl bootout`) while the switch is on and no hook runs
 afterwards, the switch stays on until the Mac restarts.
@@ -117,8 +122,10 @@ From a real MacBook so far: shut on battery without a display, with the switch o
 seconds, until it was docked). The lid guard's script is tested with a fake `pmset`. Started by
 a real launchd, it answered a new request within 1.5 seconds and a withdrawn one within 0.3, and after `SIGKILL` it let go
 within 2.1. With the real setting it stopped a sleep that a real unplugged
-display had begun (the kernel logged `System sleep prevented by kPMUserDisabledAllSleep`). Holding before the lid is shut
-is so far only simulated.
+display had begun (the kernel logged `System sleep prevented by kPMUserDisabledAllSleep`). In everyday use, holding
+already when a display was unplugged with the lid shut, it kept the Mac awake. Shut without a display on battery, the Mac
+stayed awake for 16 minutes until the agent was done, and was asleep 6 seconds later. The same end after a display was
+unplugged with the lid shut is so far only simulated.
 
 ## How others keep a Mac awake
 
