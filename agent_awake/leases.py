@@ -6,6 +6,7 @@ The Mac is kept awake while at least one lease is live. Callers that change leas
 
 from __future__ import annotations
 
+import calendar
 import contextlib
 import json
 import math
@@ -318,10 +319,27 @@ def touch_lease(
             lease.waiting, lease.waiting_since = existing.waiting, existing.waiting_since
             lease.waiting_for, lease.waiting_shells = existing.waiting_for, existing.waiting_shells
             lease.doing = existing.doing
+    if agent == "codex" and lease.process_start:
+        _note_codex(lease.process_start)
     write_lease(lease, in_place=not pid_changed)  # a new pid must wake the watchdog to watch it
     if pid_changed:
         log(f"{'new' if existing is None else 'refreshed'} lease {path.name} pid={lease.pid}")
     return True
+
+
+def codex_started() -> float:
+    """When the newest Codex that ever ran our hooks was started (seconds since 1970); 0 when none did."""
+    with contextlib.suppress(OSError, ValueError):
+        body = json.loads((paths.home() / "codex.json").read_text(encoding="utf-8"))
+        return num(body.get("started"), 0.0) if isinstance(body, dict) else 0.0
+    return 0.0
+
+
+def _note_codex(start: str) -> None:
+    with contextlib.suppress(OSError, ValueError):
+        started = calendar.timegm(time.strptime(start, "%a %b %d %H:%M:%S %Y"))  # see procs.C_LOCALE
+        if started > codex_started():
+            (paths.home() / "codex.json").write_text(json.dumps({"started": started}), encoding="utf-8")
 
 
 def note_activity(agent: str, session: str, event: str, payload: dict, started: float) -> None:

@@ -6,10 +6,12 @@ import json
 import os
 import plistlib
 import subprocess
+import time
 from unittest import mock
 
-from agent_awake import clock, closed_lid, config, engine, hookfiles, installer, lid, lid_guard, paths
+from agent_awake import clock, closed_lid, config, engine, hookfiles, installer, leases, lid, lid_guard, paths
 from agent_awake.agents import CLAUDE_EVENTS, CODEX_EVENTS
+from agent_awake.procs import Proc
 
 from .support import TempHome
 
@@ -19,6 +21,35 @@ SETTINGS = {
     "env": {"NAME": "värde"},
     "hooks": {"PreToolUse": [OTHER_HOOK], "Notification": [OTHER_HOOK]},
 }
+
+X = "/opt/x/"
+CODEX_HASHES = (
+    (
+        "UserPromptSubmit",
+        {"hooks": [{"type": "command", "command": f"{X}agent-awake hook --agent codex", "timeout": 10, "async": True}]},
+        "sha256:ff82164ba91b055cb84bd80a826e5014911e88819f18354cc2a9fe457e4ba456",
+    ),
+    (  # no matcher counts here, and the command is not plain ASCII
+        "UserPromptSubmit",
+        {"matcher": "Bash", "hooks": [{"type": "command", "command": f'{X}é "a" b'}]},
+        "sha256:2472942f28e4b1e6df7bb2fa59ae710da0cdb5aebab944a6ad50bdb288cd74f0",
+    ),
+    (
+        "PreToolUse",
+        {"matcher": "Bash", "hooks": [{"type": "command", "command": f"{X}check", "timeout": 0}]},
+        "sha256:c678980c2afe6f53df3b91aaed73ccd158fbcfdc27d688b18d814691f63c14bb",
+    ),
+    (  # more than the 3 seconds Codex allows
+        "Interrupt",
+        {"hooks": [{"type": "command", "command": f"{X}i", "timeout": 5, "async": True}]},
+        "sha256:f6c8b7444be467d784b8d5e660b65a5bbc7a3cdefb03042e88d9e30ded6da3a3",
+    ),
+    (
+        "SessionEnd",
+        {"hooks": [{"type": "command", "command": f"{X}e"}]},
+        "sha256:43dd3fe33c9b8823c4bf5296a231a9812a967303bc28cde4953ae2e325744269",
+    ),
+)
 
 
 class FakeLaunchctl:
@@ -193,29 +224,82 @@ class TestInstall(InstallerCase):
         self.assertNotIn("OldEvent", after)
         self.assertNotEqual(after["Stop"][-1]["hooks"][0]["timeout"], 99)
 
+    def trust_codex_hooks(self, only=None):
+        """What Codex writes when the user trusts the hooks as they are now."""
+        events, text = self.read(self.codex)["hooks"], ""
+        for event, groups in events.items():
+            if only is None or event in only:
+                for i, group in enumerate(groups):
+                    place = f"{self.codex}:{hookfiles.codex_event_key(event)}:{i}:0"
+                    answer = hookfiles.codex_hash(event, group, group["hooks"][0])
+                    text += f'[hooks.state."{place}"]\ntrusted_hash = "{answer}"\n\n'
+        self.codex.with_name("config.toml").write_text(f'model = "x"\n\n{text}[other]\nkey = 1\n')
+
+    def test_the_hash_of_a_codex_hook_is_the_one_codex_computes(self):
+        # Expected values: "currentHash" of hooks/list in codex app-server 0.179.0 and 0.180.0-alpha.5.1.
+        for event, group, expected in CODEX_HASHES:
+            with self.subTest(event=event, group=group):
+                self.assertEqual(hookfiles.codex_hash(event, group, group["hooks"][0]), expected)
+
     def test_codex_hooks_wait_until_codex_knows_every_one_of_them(self):
         self.codex.parent.mkdir()
         self.assertFalse(installer.codex_waiting())  # nothing installed, nothing to wait for
         self.assertIn("one step left: Codex skips", self.install())
         self.assertTrue(installer.codex_waiting())
-        keys = [
-            f'[hooks.state."{self.codex}:{name}:0:0"]\ntrusted_hash = "sha256:1"\n'
-            for name in (
-                "user_prompt_submit",
-                "pre_tool_use",
-                "post_tool_use",
-                "pre_compact",
-                "stop",
-                "interrupt",
-                "session_end",
-            )
-        ]
-        config_file = self.codex.with_name("config.toml")
-        config_file.write_text("\n".join(keys[:-1]))
+        self.trust_codex_hooks(only=[event for event in CODEX_EVENTS if event != "SessionEnd"])
         self.assertTrue(installer.codex_waiting())
-        config_file.write_text("\n".join(keys))
+        self.trust_codex_hooks()
         self.assertFalse(installer.codex_waiting())
         self.assertNotIn("one step left: Codex skips", self.install())
+
+    def test_replacing_trusted_codex_hooks_asks_for_trust_again(self):
+        """Codex keeps its answer to the old command under the same place, and skips the new one."""
+        self.codex.parent.mkdir()
+        old = "/usr/bin/python3 /opt/old/agent_awake.py hook --agent codex"
+        entry = {"type": "command", "command": old, "timeout": 10}
+        self.codex.write_text(json.dumps({"hooks": {name: [{"hooks": [entry]}] for name in CODEX_EVENTS}}))
+        self.trust_codex_hooks()
+        out = self.quiet(installer.install, [], False, True)
+        self.assertIn("one step left: Codex skips new or changed hooks", out)
+        codex = next(agent for agent in installer.describe_agents() if agent["id"] == "codex")
+        self.assertTrue(codex["installed"])
+        self.assertTrue(codex["waiting"])
+        self.trust_codex_hooks()
+        self.assertFalse(installer.codex_waiting())
+
+    def codex_ran(self, start: float) -> None:
+        """A hook of ours arrives from a Codex that was started then."""
+        stamp = time.strftime("%a %b %d %H:%M:%S %Y", time.gmtime(start))
+        with (
+            mock.patch.object(leases.procs, "find_agent_process", lambda *_: (4242, Proc(1, "/opt/codex", stamp))),
+            mock.patch.object(leases.procs, "process_table", lambda: {4242: Proc(1, "/opt/codex", stamp)}),
+        ):
+            leases.lease_path("codex", "s").unlink(missing_ok=True)
+            self.assertTrue(leases.touch_lease("codex", "s", "boot"))
+
+    def test_a_codex_that_runs_the_hooks_is_believed_over_an_outdated_formula(self):
+        self.codex.parent.mkdir()
+        self.install()
+        changed = self.codex.stat().st_mtime
+        self.trust_codex_hooks()
+        trusted = self.codex.with_name("config.toml")
+        trusted.write_text(trusted.read_text().replace("sha256:", "sha512:"))  # another way to compute it
+        self.assertTrue(installer.codex_waiting())
+        self.codex_ran(changed - 3600)  # still runs what was there before the change
+        self.assertTrue(installer.codex_waiting())
+        self.codex_ran(changed + 60)
+        self.assertFalse(installer.codex_waiting())
+        self.assertFalse(installer.codex_waiting())
+
+    def test_one_changed_codex_hook_waits_even_when_the_others_run(self):
+        self.codex.parent.mkdir()
+        self.install()
+        self.trust_codex_hooks()
+        document = self.read(self.codex)
+        document["hooks"]["Stop"][0]["hooks"][0]["timeout"] = 9
+        self.codex.write_text(json.dumps(document))
+        self.codex_ran(self.codex.stat().st_mtime + 60)
+        self.assertTrue(installer.codex_waiting())
 
     def test_replacing_an_older_copy_leaves_every_other_hook_in_its_place(self):
         self.codex.parent.mkdir()

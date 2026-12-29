@@ -81,7 +81,7 @@ _ALL = (
         GROUPS,
         CODEX_EVENTS,
         names=("codex",),
-        step="Codex skips new hooks until you trust them. Open Settings, then Hooks.",
+        step="Codex skips new or changed hooks until you trust them. Open Settings, then Hooks.",
         tried=True,
     ),
     Agent(

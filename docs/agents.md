@@ -44,7 +44,7 @@ another open-source tool, Clawd on Desk, uses; none of its code is used here.
 Some agents do not run a new hook or plugin until you say so. `agent-awake status` shows `TO DO` until then, and the menu
 bar app leads you through it.
 
-- **Codex:** Codex skips new hooks until you trust them. Open Settings, then Hooks.
+- **Codex:** Codex skips new or changed hooks until you trust them. Open Settings, then Hooks.
 - **Hermes Agent:** Hermes loads a plugin once you enable it. Run this in Terminal: `hermes plugins enable agent-awake`
 - **OpenClaw:** OpenClaw asks you before a plugin may see when a turn ends. Run this in Terminal: `openclaw config set plugins.entries.agent-awake.hooks.allowConversationAccess true && openclaw plugins enable agent-awake`
 - **DeepSeek Harness:** Add the plugin to the profile you use. Run this in Terminal: `dsh plugin --profile web add ~/.dsh/agent-awake`
