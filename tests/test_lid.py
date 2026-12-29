@@ -34,6 +34,55 @@ class TestProperties(unittest.TestCase):
         self.assertIs(lid.lid_closed(), lid.power_properties().get("AppleClamshellState"))
 
 
+class TestDisplays(unittest.TestCase):
+    BUILTIN = lid.Display(True, 0x610, 0xA050)
+    REAL = lid.Display(False, 0x1234, 0x5678)
+    STAND_IN = lid.Display(False, 0x756E6B6E, 0x76697274)  # as a real Mac named it, undocked with the lid shut
+
+    def external(self, *displays):
+        """The real calls to CoreGraphics, answered by a pretend one."""
+
+        class CoreGraphics:
+            CGDisplayIsBuiltin = mock.Mock(side_effect=lambda i: int(displays[i - 1].builtin))
+            CGDisplayVendorNumber = mock.Mock(side_effect=lambda i: displays[i - 1].vendor)
+            CGDisplayModelNumber = mock.Mock(side_effect=lambda i: displays[i - 1].model)
+
+            @staticmethod
+            def CGGetOnlineDisplayList(size, ids, count):
+                ids[: len(displays)] = range(1, len(displays) + 1)
+                count._obj.value = len(displays)
+                return 0
+
+        with mock.patch.object(lid.ctypes, "CDLL", lambda path: CoreGraphics):
+            return lid.external_display_online()
+
+    def test_real_displays(self):
+        self.assertIs(self.external(self.BUILTIN), False)
+        self.assertIs(self.external(), False)
+        self.assertIs(self.external(self.REAL), True)
+        self.assertIs(self.external(self.BUILTIN, self.REAL), True)
+
+    def test_the_stand_in_of_a_closed_mac_is_no_display(self):
+        self.assertIs(self.external(self.STAND_IN), False)
+        self.assertIs(self.external(self.STAND_IN, self.REAL), True)
+
+    def test_a_display_that_only_does_not_say_who_made_it_is_real(self):
+        """Taking a real one for the stand-in could put the Mac to sleep under the user's hands."""
+        self.assertIs(self.external(self.STAND_IN._replace(model=0x717)), True)
+        self.assertIs(self.external(self.STAND_IN._replace(vendor=0x1234)), True)
+
+    def test_not_known(self):
+        refusing = mock.Mock()
+        refusing.CGGetOnlineDisplayList.return_value = 1000
+        for cg in (refusing, None):  # None: macOS without these functions
+            with mock.patch.object(lid.ctypes, "CDLL", lambda path, cg=cg: cg):
+                self.assertIsNone(lid.external_display_online())
+
+    def test_on_this_mac(self):
+        """Read-only."""
+        self.assertIn(lid.external_display_online(), (True, False, None))
+
+
 class FakeMac:
     """Time passes only in sleep(). `plan` lists (seconds until the lid shuts, seconds shut) per round."""
 

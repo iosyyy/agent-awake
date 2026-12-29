@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import ctypes
 import re
+from typing import NamedTuple
 
 from . import procs
 
 SET_CLAMSHELL_SLEEP_STATE = 12  # kPMSetClamshellSleepState in IOKit/pwr_mgt/IOPMLibDefs.h
+STAND_IN = (0x756E6B6E, 0x76697274)  # vendor "unkn", model "virt"; see external_display_online()
 
 
 class LidError(Exception):
@@ -108,14 +110,36 @@ def lid_closed() -> bool | None:
     return closed
 
 
-def external_display_online() -> bool | None:
-    """True when a display other than the built-in one is online; None when it cannot be told."""
+class Display(NamedTuple):
+    builtin: bool
+    vendor: int
+    model: int
+
+
+def online_displays() -> list[Display] | None:
+    """None when macOS does not answer."""
     try:
         cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
-        cg.CGDisplayIsBuiltin.restype = ctypes.c_uint32
+        for function in (cg.CGDisplayIsBuiltin, cg.CGDisplayVendorNumber, cg.CGDisplayModelNumber):
+            function.restype, function.argtypes = ctypes.c_uint32, [ctypes.c_uint32]
         ids, count = (ctypes.c_uint32 * 32)(), ctypes.c_uint32(0)
         if cg.CGGetOnlineDisplayList(32, ids, ctypes.byref(count)) != 0:
             return None
-        return any(not cg.CGDisplayIsBuiltin(ids[i]) for i in range(count.value))
+        return [
+            Display(bool(cg.CGDisplayIsBuiltin(i)), cg.CGDisplayVendorNumber(i), cg.CGDisplayModelNumber(i))
+            for i in ids[: count.value]
+        ]
     except (OSError, AttributeError):
         return None
+
+
+def external_display_online() -> bool | None:
+    """True when a display other than the built-in one is online; None when it cannot be told.
+
+    When the last display is unplugged while the lid is shut, macOS puts one that does not exist in its place. It does
+    not count. Both numbers have to match: a real display may have an unknown vendor, too, and taking a real one for the
+    stand-in could put the Mac to sleep while somebody uses it."""
+    displays = online_displays()
+    if displays is None:
+        return None
+    return any(not display.builtin and (display.vendor, display.model) != STAND_IN for display in displays)
