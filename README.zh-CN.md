@@ -64,7 +64,7 @@ cd agent-awake
 
 默认给找到的每个 agent 都装上；只装一个时加 `--agent claude`，要装几个就写几次。
 
-**Codex：** 新 hook 要先信任才会生效：在 Codex 里运行 `/hooks`，或在它的 app 里打开“设置 › 钩子”。没信任之前，
+**Codex：** 新加的或改过的 hook 要先信任才会生效：在 Codex 里运行 `/hooks`，或在它的 app 里打开“设置 › 钩子”。没信任之前，
 `agent-awake status` 会显示 `TO DO`。Hermes Agent、OpenClaw 和 DeepSeek Harness 也各有
 [一步要你自己做](docs/agents.md#one-step-that-is-yours)。
 

@@ -280,7 +280,7 @@
 "Step %ld of 3" = "第 %ld 步，共 3 步";
 
 /* Steps the command line tool asks for */
-"Codex skips new hooks until you trust them. Open Settings, then Hooks." = "你信任新的 hook 之前，Codex 会跳过它们。打开它的 Settings，再进入 Hooks。";
+"Codex skips new or changed hooks until you trust them. Open Settings, then Hooks." = "hook 是新加的或改过的，都要你信任后 Codex 才会运行。打开它的 Settings，再进入 Hooks。";
 "Hermes loads a plugin once you enable it. Run this in Terminal:" = "启用插件后，Hermes 才会加载它。在终端里运行：";
 "OpenClaw asks you before a plugin may see when a turn ends. Run this in Terminal:" = "插件要知道一轮何时结束，OpenClaw 会先征求你同意。在终端里运行：";
 "Add the plugin to the profile you use. Run this in Terminal:" = "把插件加到你使用的 profile。在终端里运行：";

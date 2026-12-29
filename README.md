@@ -76,7 +76,7 @@ cd agent-awake
 
 This sets up every agent it finds. Use `--agent claude` for just one of them; repeat it for more.
 
-**Codex:** new hooks do nothing until you trust them: run `/hooks` in Codex, or open Settings › Hooks in its app.
+**Codex:** new or changed hooks do nothing until you trust them: run `/hooks` in Codex, or open Settings › Hooks in its app.
 `agent-awake status` shows `TO DO` until you have. Hermes Agent, OpenClaw and DeepSeek Harness also have
 [one step of their own](docs/agents.md#one-step-that-is-yours).
 

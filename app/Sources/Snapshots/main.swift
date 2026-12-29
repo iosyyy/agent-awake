@@ -209,7 +209,7 @@ let language = MainActor.assumeIsolated {
     func page(_ name: String, _ state: SetupState) throws {
         try draw("setup-\(name)", SetupView(model: SetupModel(fixed: state)).modifier(WindowBackground()), dark: dark, into: folder)
     }
-    let trust = "Codex skips new hooks until you trust them. Open Settings, then Hooks."
+    let trust = "Codex skips new or changed hooks until you trust them. Open Settings, then Hooks."
     let two = [setup("claude", "Claude Code"), setup("codex", "Codex", waiting: true, trust)]
     let more = ["Cursor", "Gemini CLI", "GitHub Copilot CLI"].map { setup($0, $0) }
     let missing = ["Kimi Code", "Qwen Code", "Qoder", "Pi"].map { setup($0, $0, found: false) }

@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-from . import __version__, clock, closed_lid, config, core, engine, hookfiles, lid_guard, paths, procs
+from . import __version__, clock, closed_lid, config, core, engine, hookfiles, leases, lid_guard, paths, procs
 from .agents import AGENTS, FILES, FLAT, GROUPS, Agent
 from .hookfiles import InstallError, launcher
 
@@ -36,6 +36,7 @@ OWN_FILES = (
     "lid.json",
     "lid-request",
     "history.json",
+    "codex.json",
     "install.json",
     "lock",
     "leases.lock",
@@ -325,24 +326,33 @@ def unreadable(agent: Agent) -> bool:
 
 
 def codex_waiting() -> bool:
-    """Has Codex not been told yet to trust one of our hooks? It skips them until then. Codex notes its answer
-    in config.toml under the place of the hook; whether that answer still fits is known to Codex alone."""
+    """Has the user still to tell Codex to trust one of our hooks as it is now? Codex skips it until then.
+
+    Codex notes its answer in config.toml under the place of the hook, with a hash of its content. How it
+    computes that hash is its own business and may change. So when none of ours fits, but a Codex that was
+    started after the hooks last changed does run them, that is what counts."""
     codex = AGENTS["codex"]
     path = hookfiles.hook_files(codex)[0]
     try:
         events = hookfiles.events_in(codex, hookfiles.parse_json(path, read_file(path))) or {}
-        answers = read_file(path.with_name("config.toml")) or ""
+        config_text = read_file(path.with_name("config.toml")) or ""
     except InstallError:
         return False
+    section = re.compile(r'(?m)^\[hooks\.state\."(.+)"\][ \t]*\n((?:(?![ \t]*\[).*\n?)*)')
+    answers = dict(section.findall(config_text))
+    fits = []
     for event, groups in events.items():
-        name = re.sub(r"(?<!^)(?=[A-Z])", "_", event).lower()
         for i, group in enumerate(groups if isinstance(groups, list) else ()):
             handlers = group.get("hooks") if isinstance(group, dict) else None
             for j, handler in enumerate(handlers if isinstance(handlers, list) else ()):
                 if isinstance(handler, dict) and hookfiles.is_ours("codex", handler):
-                    if f'[hooks.state."{path}:{name}:{i}:{j}"]' not in answers:
+                    answer = answers.get(f"{path}:{hookfiles.codex_event_key(event)}:{i}:{j}")
+                    if answer is None:
                         return True
-    return False
+                    fits.append(f'"{hookfiles.codex_hash(event, group, handler)}"' in answer)
+    if all(fits):
+        return False
+    return any(fits) or leases.codex_started() < path.stat().st_mtime
 
 
 def waiting(agent: Agent) -> bool:

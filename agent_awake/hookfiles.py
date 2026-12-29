@@ -5,6 +5,7 @@ Other people's entries are never changed, moved or removed, and what cannot be r
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -16,6 +17,7 @@ from .agents import AGENTS, FILES, FLAT, TOML, Agent
 
 HOOK_TIMEOUT = 10
 CODEX_SHORT = {"SessionEnd": 3, "Interrupt": 3}  # Codex allows these at most 3 seconds
+CODEX_NO_MATCHER = {"UserPromptSubmit", "Stop", "Interrupt"}  # Codex ignores a matcher on these
 # Any other copy of this tool: a manual setup, or an install under another AGENT_AWAKE_HOME.
 OTHER_COPY = re.compile(r"agent[-_]awake\S*\s.*\bhook\s+--agent\b")
 OWN_MARK = "agent-awake"  # every file of our own names us
@@ -70,6 +72,29 @@ def is_ours(agent_id: str, handler: dict) -> bool:
     command = handler.get("command")
     base = hook_command(agent_id)
     return isinstance(command, str) and (command == base or command.startswith(base + " "))
+
+
+def codex_event_key(event: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", event).lower()
+
+
+def codex_hash(event: str, group: dict, handler: dict) -> str:
+    """What Codex writes as trusted_hash when the user trusts this hook. A hook whose hash is another one now
+    is skipped. From hook_hash() in codex-rs/hooks/src/engine/discovery.rs, the same in 0.179 and 0.180."""
+    short = CODEX_SHORT.get(event)
+    seconds = handler.get("timeout")
+    seconds = max(1, seconds) if isinstance(seconds, int) else 1 if short else 600
+    hook = {
+        "type": "command",
+        "command": handler.get("command"),
+        "timeout": min(seconds, short) if short else seconds,
+        "async": handler.get("async", False),
+    }
+    identity = {"event_name": codex_event_key(event), "hooks": [hook]}
+    if group.get("matcher") is not None and event not in CODEX_NO_MATCHER:
+        identity["matcher"] = group["matcher"]
+    text = json.dumps(identity, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return "sha256:" + hashlib.sha256(text.encode()).hexdigest()
 
 
 # ------------------------------------------------------------------- shared JSON files
@@ -191,7 +216,7 @@ def _turn_on(agent: Agent, path: Path, document: dict) -> None:
 
 def with_hooks(agent: Agent, path: Path, document: dict) -> dict:
     """The document plus our handlers, each at the end of its event. Those already there stay where they
-    are: Codex remembers which hooks the user trusts by their position."""
+    are: Codex remembers which hooks the user trusts by their position and content."""
     result = copy_of(document)
     node = result
     for depth, key in enumerate(agent.container, start=1):
